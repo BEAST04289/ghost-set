@@ -1,7 +1,7 @@
 // Everything is kept on the phone. A workout travels to a friend inside the link itself.
 const STORE_KEY = "ghostset.v1";
 const blank = () => ({
-  name: "", steps: 0, shared: {}, sessions: [], inbox: [], flags: [],
+  name: "", steps: 0, days: 0, shared: {}, sessions: [], inbox: [], flags: [],
   movedOn: null, away: false, bonusOn: null, muted: false,
 });
 
@@ -60,7 +60,7 @@ const baseUrl = () => location.href.split("#")[0];
 const setLink = (set) =>
   `${baseUrl()}#s=${encode({ v: 1, n: set.from, m: set.moves, h: set.hard, t: set.t })}`;
 const restoreLink = () =>
-  `${baseUrl()}#r=${encode({ name: state.name, steps: state.steps, shared: state.shared, sessions: state.sessions.slice(-14) })}`;
+  `${baseUrl()}#r=${encode({ name: state.name, steps: state.steps, days: state.days, shared: state.shared, sessions: state.sessions.slice(-14) })}`;
 
 // Returns a friend's set if the page was opened from one.
 function readLink() {
@@ -72,6 +72,7 @@ function readLink() {
       const steps = num(raw.steps, 0, 100000);
       if (steps > state.steps) {
         state.steps = steps;
+        state.days = num(raw.days, 0, 10000);
         state.name = str(raw.name, 16);
         state.shared = Object.fromEntries(Object.entries(raw.shared || {}).slice(0, 20)
           .map(([k, v]) => [str(k, 16), num(v, 0, 100000)]));

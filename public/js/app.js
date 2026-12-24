@@ -62,9 +62,16 @@ function record(set, result) {
   const bonus = bonusDue ? 10 : 0;
   if (bonusDue) state.bonusOn = today();
   const before = state.steps;
-  state.steps += result.steps + bonus;
-  if (set.friend) state.shared[set.friend] = (state.shared[set.friend] || 0) + result.steps + bonus;
-  state.sessions.push({ d: today(), steps: result.steps + bonus, with: set.friend || "", secs: result.seconds });
+  // Checkpoint: every 5th day you show up. Days in total, not in a row, so it cannot be broken.
+  let checkpoint = 0;
+  if (lastSession()?.d !== today()) {
+    state.days += 1;
+    if (state.days % 5 === 0) checkpoint = 10;
+  }
+  const gained = result.steps + bonus + checkpoint;
+  state.steps += gained;
+  if (set.friend) state.shared[set.friend] = (state.shared[set.friend] || 0) + gained;
+  state.sessions.push({ d: today(), steps: gained, with: set.friend || "", secs: result.seconds });
   state.sessions = state.sessions.slice(-30);
   state.away = false;
   state.movedOn = null;
@@ -75,7 +82,7 @@ function record(set, result) {
     state.flags = [...state.flags.filter((f) => f.note !== set.hard[1]), { at: state.steps, from: set.friend, note: set.hard[1] }].slice(-6);
   }
   save();
-  show(showResult, set, result, bonus, before);
+  show(showResult, set, result, bonus, before, checkpoint);
 }
 
 /* ---------- Today ---------- */
@@ -127,7 +134,8 @@ function showToday() {
     h("button", { class: "card row between", onclick: () => show("trail") },
       h("div", { class: "grow" },
         h("strong", {}, next ? `${next[1].unlock - state.steps} steps to ${next[1].name}` : "Every move unlocked"),
-        h("div", { class: "meter" }, h("b", { style: `width:${next ? (100 * (state.steps - prevMark)) / 100 : 100}%` })))),
+        h("div", { class: "meter" }, h("b", { style: `width:${next ? (100 * (state.steps - prevMark)) / 100 : 100}%` })),
+        h("p", { class: "muted small" }, `Checkpoint in ${5 - (state.days % 5)} more ${5 - (state.days % 5) === 1 ? "day" : "days"} you show up`))),
     h("div", { class: "row between friends" },
       h("span", { class: "muted" }, "Friends"),
       h("button", { class: "pill", onclick: invite }, "Invite")),
@@ -174,7 +182,7 @@ function addReminder() {
 }
 
 /* ---------- Result ---------- */
-function showResult(set, result, bonus, before) {
+function showResult(set, result, bonus, before, checkpoint) {
   let steps = result.steps;
   const friend = set.friend;
   const past = result.hardAt == null ? null : Math.round(result.seconds - result.hardAt);
@@ -235,6 +243,7 @@ function showResult(set, result, bonus, before) {
         h("button", { class: "round", onclick: () => adjust(1), "aria-label": "One step more" }, "+")),
       withLine,
       bonus > 0 && h("p", { class: "lime" }, `+${bonus} for coming back`),
+      checkpoint > 0 && h("p", { class: "unlock" }, `Checkpoint: ${state.days} days you showed up. +${checkpoint}`),
       unlocked && h("p", { class: "unlock" }, `New move unlocked: ${unlocked[1].name}`)),
     h("section", { class: "card" },
       h("strong", {}, "Leave your friend a note"),
@@ -272,6 +281,17 @@ function showPreview(set) {
 }
 
 /* ---------- Trail ---------- */
+function weekLine() {
+  const sum = (from, to) => state.sessions.filter((s) => {
+    const age = daysBetween(s.d, today());
+    return age >= from && age < to;
+  }).reduce((n, s) => n + s.steps, 0);
+  const now = sum(0, 7), before = sum(7, 14);
+  if (!now) return null;
+  const gain = before && now > before ? ` That is ${now - before} more than the week before.` : "";
+  return h("p", { class: "lime small" }, `${now} steps in the last 7 days.${gain}`);
+}
+
 function showTrail() {
   const marks = [
     { at: 0, label: "Start" },
@@ -282,7 +302,7 @@ function showTrail() {
   const friends = Object.entries(state.shared).filter(([, n]) => n > 0);
   screen.replaceChildren(
     h("header", { class: "top" }, h("span", { class: "brand" }, "Your trail")),
-    h("div", {}, h("strong", { class: "big" }, state.steps), h("p", { class: "muted" }, "steps. None of them ever go backwards.")),
+    h("div", {}, h("strong", { class: "big" }, state.steps), h("p", { class: "muted" }, "steps. None of them ever go backwards."), weekLine()),
     h("ol", { class: "path" }, marks.map(({ at, label, flag }, i) =>
       h("li", { class: (state.steps >= at ? "reached" : "") + (flag ? " note" : "") },
         h("strong", {}, label), h("span", { class: "muted small" }, `${at} steps`),
