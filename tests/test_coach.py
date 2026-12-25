@@ -83,6 +83,12 @@ class Agent(unittest.TestCase):
         plan = {"moves": [{"id": "birddog", "seconds": 30}], "why": "Try this."}
         self.assertTrue(coach.validate(plan, "", NEW))
 
+    def test_tired_day_must_be_short(self):  # found on the live app: "exhausted" got 60 seconds
+        long = {"moves": [{"id": "march", "seconds": 30}, {"id": "wallpush", "seconds": 30}], "why": "Easy does it."}
+        self.assertTrue(coach.validate(long, "Exhausted from exams", NEW))
+        self.assertFalse(coach.validate(long, "feeling good", NEW))
+        self.assertEqual(self.ask(("propose_set", long), ("propose_set", GOOD))["moves"][0]["sec"], 20)
+
     def test_model_failure_never_dead_ends(self):
         def broken(contents, key):
             raise TimeoutError

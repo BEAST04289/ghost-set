@@ -63,7 +63,7 @@ The screen lists these steps, so you can see which path ran.
 
 ## 15 test inputs (built-in rules, new user)
 
-These results come from the rules. Safety rows are the same with AI, because that check runs first. Live Gemini replies will vary and have not been recorded here.
+These results come from the rules. Safety rows are the same with AI, because that check runs first. Live Gemini replies vary. The first live test, "Exhausted from exams", returned 60 seconds, which was too long for a tired day, so the validator now caps those sets at 45 seconds.
 
 | You type | Coach does |
 | --- | --- |
