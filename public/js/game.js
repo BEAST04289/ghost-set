@@ -276,7 +276,7 @@ const NUDGES = [
   "Reels will survive one minute without you. Probably.",
   "You ghosted leg day. Leg day noticed.",
   "Your friend moved today. Just saying.",
-  "Do something else than being lazy...",
+  "Lazy day? Perfect. This takes one minute.",
 ];
 const nudge = () => NUDGES[Math.floor(Math.random() * NUDGES.length)];
 const PLAN_DAYS = { 2: ["TU", "FR"], 3: ["MO", "WE", "FR"], 5: ["MO", "TU", "WE", "TH", "FR"] };
