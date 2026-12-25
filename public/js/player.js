@@ -9,12 +9,14 @@ function h(tag, attrs = {}, ...kids) {
     else if (k === "class") el.className = v;
     else el.setAttribute(k, v === true ? "" : v);
   }
-  // Strings become text nodes, so text from a link can never run as HTML.
-  for (const kid of kids.flat()) {
-    if (kid != null && kid !== false) el.append(kid.nodeType ? kid : String(kid));
-  }
+  el.append(...nodes(kids));
   return el;
 }
+// Skips the empty results of "condition && element". Strings become text nodes,
+// so text from a link can never run as HTML.
+const nodes = (kids) => kids.flat(Infinity).filter((k) => k != null && k !== false && k !== true)
+  .map((k) => (k.nodeType ? k : String(k)));
+const fill = (el, ...kids) => el.replaceChildren(...nodes(kids));
 
 let audio;
 function tick(freq = 660) {
@@ -133,7 +135,7 @@ function runSet(root, set, onDone, onQuit) {
     if (cur.type === "work") worked += Math.min(dt, Math.max(0, cur.len - (inPhase - dt)));
     if (inPhase >= cur.len) {
       if (cur.type === "work") {
-        steps = stepsBefore(cur.i + 1, "me");
+        steps = set.duel ? 0 : stepsBefore(cur.i + 1, "me");
         bars[cur.i].firstChild.style.width = "100%";
       }
       phase += 1;
@@ -159,13 +161,14 @@ function runSet(root, set, onDone, onQuit) {
       const each = sec / Math.max(mine, 1);
       const count = Math.min(mine, Math.floor(inPhase / each + 1e-6));
       steps = stepsBefore(cur.i, "me") + count;
-      if (count !== lastBeat) { if (count > 0) tick(); lastBeat = count; }
+      if (count !== lastBeat) { if (count > 0 && !set.duel) tick(); lastBeat = count; }
       ghostNow += Math.floor((friendSteps * inPhase) / sec);
       swing = move.tempo ? (1 - Math.cos((2 * Math.PI * inPhase) / each)) / 2 : (1 - Math.cos(inPhase * 2)) / 2;
       const ghostEach = sec / Math.max(friendSteps, 1);
       ghost.draw(id, move.tempo ? (1 - Math.cos((2 * Math.PI * inPhase) / ghostEach)) / 2 : swing);
       clock.textContent = Math.ceil(sec - inPhase);
       beat.textContent = move.tempo ? `Rep ${Math.min(count + 1, mine)} of ${mine}` : "Hold and breathe";
+      if (set.duel) { beat.textContent = "Go at your speed. Count your reps."; steps = 0; }
       bars[cur.i].firstChild.style.width = `${(100 * inPhase) / sec}%`;
       ticks.style.transform = `translateX(${-((steps * 7) % 20)}px)`;
     } else {
@@ -175,8 +178,9 @@ function runSet(root, set, onDone, onQuit) {
     }
     me.draw(id, swing);
 
-    meCount.textContent = steps;
-    unit.textContent = steps === 1 ? " step" : " steps";
+    meCount.textContent = set.duel ? "?" : steps;
+    unit.textContent = set.duel ? " reps" : steps === 1 ? " step" : " steps";
+    meDot.hidden = !!set.duel;
     ghostCount.textContent = ghostNow;
     meDot.style.left = `${(100 * steps) / scale}%`;
     ghostDot.style.left = `${(100 * ghostNow) / scale}%`;
