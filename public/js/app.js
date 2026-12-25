@@ -117,7 +117,7 @@ function addSteps(steps, friend, secs, duel = false) {
   const gained = steps + bonus + checkpoint;
   state.steps += gained;
   if (friend) state.shared[friend] = (state.shared[friend] || 0) + gained;
-  state.sessions.push({ d: today(), steps: gained, with: friend || "", secs, ...(duel && { duel: true }) });
+  state.sessions.push({ d: today(), steps: gained, with: friend || "", secs, g: goal(), ...(duel && { duel: true }) });
   state.sessions = state.sessions.slice(-400);
   state.away = false;
   state.movedOn = null;
@@ -248,7 +248,8 @@ function showToday() {
     h("span", { class: "brand" }, "Ghosted"),
     h("div", { class: "row" },
       h("button", { class: "tag", onclick: () => show("trail"), "aria-label": weeksText(flame().weeks) }, icon("flame"), flame().weeks),
-      h("button", { class: "pill", onclick: () => show("trail") }, `${state.steps} steps`)));
+      h("button", { class: "pill", onclick: () => show("trail") }, `${state.steps} steps`),
+      h("button", { class: "gear", "aria-label": "Settings", onclick: () => show(showSettings) }, icon("tune"))));
 
   if (state.movedOn === today()) {
     return fill(screen, head,
@@ -278,6 +279,7 @@ function showToday() {
   const challenge = todaysChallenge();
 
   fill(screen, head,
+    state.sample && h("button", { class: "banner", onclick: leaveSample }, "Sample data. Tap to go back to yours"),
     h("div", {}, h("h1", {}, headline), h("p", { class: "muted" }, sub)),
     ghostScene(set.demo && who === set.from ? `${who} (demo)` : who, duel ? duel.move : "march", duel ? duel.outfit : set.outfit),
     !duel && !doneToday && relayStrip(forPlayer(set).relay),
@@ -295,9 +297,8 @@ function showToday() {
       !duel && row("bolt", `Challenge: ${challenge.title.toLowerCase()}`, `Riya (demo) did ${challenge.riya} in ${DUEL_SECONDS}s. Beat her?`, () => startDuel(riyaDuel())),
       row("play", "Red light, green light", "40 seconds. March on lime, freeze on dark", startGame),
       habitRow(),
-      row("people", "Invite a friend", "They get your set, no signup", invite)),
-    h("button", { class: "text-btn", onclick: () => { state.away = true; state.movedOn = null; save(); current = null; show("today"); toast("Pretending 3 days passed"); } },
-      "Demo: skip 3 days"));
+      state.sessions.length > 0 && !standalone() && !state.sample && row("today", "Keep it on your home screen", "Opens like an app, even offline", addToHome),
+      row("people", "Invite a friend", "They get your set, no signup", invite)));
 }
 
 function invite() {
@@ -543,7 +544,7 @@ function showCoach() {
     h("div", { class: "chips" }, ["Exhausted from exams", "My knees feel stiff", "First time, feeling awkward"]
       .map((t) => h("button", { class: "chip pick", onclick: () => { box.value = t; } }, t))),
     button,
-    h("p", { class: "muted small" }, "Don’t type personal details. This is not medical advice."),
+    h("p", { class: "muted small" }, "Your words go to Google’s Gemini, so don’t type personal details. This is not medical advice."),
     out);
   if (coachPlan) renderPlan(out);
 }
@@ -572,6 +573,7 @@ function openSheet(...content) {
     h("div", { class: "sheet-body", role: "dialog", "aria-modal": "true", tabindex: "-1" }, content,
       h("button", { class: "text-btn", onclick: closeSheet }, "Close")));
   sheet.hidden = false;
+  document.getElementById("toast").classList.remove("show");
   sheet.querySelector(".sheet-body").focus();
 }
 function closeSheet() { sheet.hidden = true; }
@@ -580,7 +582,11 @@ for (const b of nav.querySelectorAll("button")) {
   b.prepend(icon(b.dataset.tab));
   b.addEventListener("click", () => show(b.dataset.tab));
 }
-function boot() { linked = readLink(); current = null; show("today"); }
+function boot() {
+  if (state.sample && location.hash) restoreMine(); // a friend's link belongs in your real progress
+  linked = readLink(); current = null;
+  show("today");
+}
 window.addEventListener("hashchange", boot);
 window.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
 boot();

@@ -112,7 +112,7 @@ function readLink() {
           .map(([k, v]) => [str(k, 16), num(v, 0, 100000)]));
         state.sessions = (Array.isArray(raw.sessions) ? raw.sessions : []).slice(-40)
           .filter((s) => /^\d{4}-\d\d-\d\d$/.test(s?.d) && daysBetween(s.d, today()) >= 0 && daysBetween(s.d, today()) < 400)
-          .map((s) => ({ d: s.d, steps: num(s.steps, 0, 500), with: str(s.with, 16), ...(s.duel && { duel: true }) }));
+          .map((s) => ({ d: s.d, steps: num(s.steps, 0, 500), with: str(s.with, 16), ...(s.duel && { duel: true }), ...([2, 3, 5].includes(s.g) && { g: s.g }) }));
         state.profile = readProfile(raw.profile);
         state.wins = num(raw.wins, 0, 10000);
         state.looks = (Array.isArray(raw.looks) ? raw.looks : []).filter(readLook);

@@ -68,6 +68,7 @@ h2 { font-size: 19px; line-height: 1.25; font-weight: 800; letter-spacing: -.01e
 .text-btn { display: block; width: 100%; min-height: 44px; line-height: 44px; margin-top: -6px; background: none; border: 0; color: var(--muted); font-size: 15px; font-weight: 700; text-align: center; text-decoration: none; }
 .pill, .tag { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 14px; border-radius: 99px; font-size: 14px; font-weight: 800; border: 1px solid var(--line); background: rgba(255, 255, 255, .04); }
 .tag { color: var(--lime); padding: 0 12px 0 9px; }
+.gear { width: 40px; height: 40px; display: grid; place-items: center; border: 0; background: none; color: var(--muted); margin-right: -8px; }
 .tag .ic { width: 19px; height: 19px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { font-size: 14px; padding: 7px 13px; border-radius: 99px; border: 1px solid var(--line); background: rgba(255, 255, 255, .03); }
@@ -243,7 +244,17 @@ input::placeholder, textarea::placeholder { color: #87918A; }
 .thinking i:nth-child(2) { animation-delay: .2s; }
 .thinking i:nth-child(3) { animation-delay: .4s; margin-right: 6px; }
 @keyframes bob { from { opacity: .25; } }
-.banner { text-align: center; font-size: 14px; color: var(--lime); border: 1px dashed var(--lime); border-radius: 14px; padding: 10px; }
+.banner { width: 100%; background: none; text-align: center; font-size: 14px; color: var(--lime); border: 1px dashed var(--lime); border-radius: 14px; padding: 10px; }
+
+/* ---------- settings ---------- */
+.field { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 700; color: var(--muted); }
+.card > .text-btn { margin-top: 4px; }
+.danger { color: #FF9C8A; }
+.switch { width: 56px; height: 44px; padding: 7px 0; border: 0; background: none; }
+.switch i { display: block; height: 30px; padding: 3px; border-radius: 99px; background: #4A524B; transition: background .2s; }
+.switch i::before { content: ""; display: block; width: 24px; height: 24px; border-radius: 50%; background: var(--text); transition: transform .2s var(--ease); }
+.switch[aria-checked="true"] i { background: var(--lime); }
+.switch[aria-checked="true"] i::before { transform: translateX(26px); background: var(--on-lime); }
 
 /* ---------- bottom bar, sheet, toast ---------- */
 #nav {

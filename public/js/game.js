@@ -29,7 +29,9 @@ function flame() {
     if (week === now && !duel) revivable = lost;
     if (duel) weeks += lost;
     lost = 0;
-    if (daysIn(list) >= goal()) weeks += 1;
+    // A past week keeps the goal you had then, so changing your goal never costs a flame.
+    const need = week === now ? goal() : list[list.length - 1]?.g || goal();
+    if (daysIn(list) >= need) weeks += 1;
     else if (week < now && weeks) {
       if (passMonth !== week.slice(0, 7)) passMonth = week.slice(0, 7);
       else { lost = weeks; weeks = 0; }

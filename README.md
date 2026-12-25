@@ -21,6 +21,13 @@ Built for people just starting out. Theme: **every rep moves you forward**, so e
 - **Not today:** an easier set, a friend's saved set, or tomorrow. Steps are never taken away.
 - Also: badges, a friends board ranked by days shown up, one small daily habit, and calendar reminders.
 
+## For reviewers
+
+Tap the sliders icon at the top right, then find **For reviewers** at the bottom:
+
+- **See week 3 with sample data** shows a lit flame, a relay, earned looks and the weekly recap. Your own progress comes back after.
+- **Skip 3 days** shows what happens when someone misses.
+
 ## Run it
 
     python dev_server.py          # then open http://localhost:8000
@@ -47,6 +54,8 @@ The key lives only in Vercel. Never commit it.
 | `public/js/ui.js` | Elements, icons, motion and the walking scene |
 | `public/js/game.js` | Weekly flame, challenge scoring, friends board, looks, badges, story card, 4-tap start, reminders |
 | `public/js/play.js` | Red light, green light, and the weekly recap |
+| `public/js/settings.js` | Settings, your data, home screen, and sample data for reviewers |
+| `public/sw.js` | Opens the app without internet; always prefers the newest version |
 | `public/js/app.js` | Today, result, send, challenge, trail and coach screens |
 | `api/coach.py` | The AI coach |
 
@@ -89,7 +98,7 @@ These results come from the rules. Safety rows are the same with AI, because tha
 - A friend's days on the board update only when they send a link.
 - Progress stays in one browser. The Trail screen can copy a restore link.
 - No database, so the app cannot measure how many people return after a miss.
-- "Demo: skip 3 days" only pretends time has passed.
+- "Skip 3 days" and the sample data in Settings are pretend, for reviewers.
 - The move list is hand-picked and not clinically checked. This is not medical advice.
 - The safety word list is deliberately cautious and will sometimes stop a harmless message.
 
