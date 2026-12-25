@@ -3,7 +3,7 @@
 const CACHE = "ghosted";
 const FILES = ["./", "styles.css", "manifest.webmanifest", "icon-192.png",
   "fonts/manrope-500.woff2", "fonts/manrope-700.woff2", "fonts/manrope-800.woff2",
-  ...["data", "store", "figure", "ui", "player", "game", "play", "settings", "app"].map((f) => `js/${f}.js`)];
+  ...["data", "store", "figure", "ui", "player", "game", "play", "plans", "settings", "app"].map((f) => `js/${f}.js`)];
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();

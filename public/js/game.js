@@ -283,7 +283,8 @@ const PLAN_DAYS = { 2: ["TU", "FR"], 3: ["MO", "WE", "FR"], 5: ["MO", "TU", "WE"
 
 function addReminder() {
   const at = state.profile?.when || "18:00";
-  const days = PLAN_DAYS[goal()];
+  const planned = [...new Set(state.plans.flatMap((p) => p.days))].sort();
+  const days = planned.length ? planned.map((d) => ["MO", "TU", "WE", "TH", "FR", "SA", "SU"][d]) : PLAN_DAYS[goal()];
   const code = (day) => ["SU", "MO", "TU", "WE", "TH", "FR", "SA"][new Date(`${day}T12:00`).getDay()];
   let first = addDays(today(), 1);
   while (!days.includes(code(first))) first = addDays(first, 1);
@@ -324,6 +325,7 @@ function openStart(step = 0, answers = {}) {
       save();
       closeSheet();
       toast("Building your first set…");
+      coachTab = "Ask the coach";
       coachPlan = await askCoach(profileText());
       show("coach");
       screen.querySelector(".plan")?.scrollIntoView({ behavior: "smooth" });

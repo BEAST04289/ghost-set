@@ -17,6 +17,8 @@ Built for people just starting out. Theme: **every rep moves you forward**, so e
 - **Red light, green light:** 40 seconds of marching on lime and freezing on dark. It can also bring a lost flame back.
 - **Looks:** a headband, cap, shades, cape and crown, earned by moving. Friends see them on your ghost.
 - **Your week:** a tap-through recap you can share as a story.
+- **Your own plan:** pick the moves, time and days, or save what the coach built. It waits for you on Today.
+- **Personal nudges:** send a friend your own words. The link opens your message with a set ready to go.
 - **It adapts:** say "too hard" and the next set is shorter. Say "easy" and it grows a little.
 - **Not today:** an easier set, a friend's saved set, or tomorrow. Steps are never taken away.
 - Also: badges, a friends board ranked by days shown up, one small daily habit, and calendar reminders.
@@ -54,6 +56,7 @@ The key lives only in Vercel. Never commit it.
 | `public/js/ui.js` | Elements, icons, motion and the walking scene |
 | `public/js/game.js` | Weekly flame, challenge scoring, friends board, looks, badges, story card, 4-tap start, reminders |
 | `public/js/play.js` | Red light, green light, and the weekly recap |
+| `public/js/plans.js` | Your own plans, and nudges to friends |
 | `public/js/settings.js` | Settings, your data, home screen, and sample data for reviewers |
 | `public/sw.js` | Opens the app without internet; always prefers the newest version |
 | `public/js/app.js` | Today, result, send, challenge, trail and coach screens |

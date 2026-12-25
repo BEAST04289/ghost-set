@@ -7,6 +7,7 @@ let coachPlan = null;   // last reply from the coach
 let current = null;     // the screen being shown
 let trailTab = "Path";
 let countedSteps = -1;
+let coachTab = "Ask the coach";
 
 const UNLOCKS = Object.entries(MOVES).filter(([, m]) => m.unlock).sort((a, b) => a[1].unlock - b[1].unlock);
 
@@ -261,6 +262,7 @@ function showToday() {
 
   const [headline, sub] = duel
     ? [`${who} challenged you.`, `${MOVES[duel.move].name} for ${DUEL_SECONDS} seconds. ${who} did ${duel.count}.`]
+    : set.nudge ? [`${who} nudged you.`, `“${set.nudge}”`]
     : away >= 2 ? ["Welcome back.", `You ghosted us, but your ${state.steps} steps stayed. Today is shorter, and coming back adds 10.`]
     : doneToday ? ["You showed up today.", "That is enough. Anything more is a bonus."]
     : first || !set.demo ? [`${who} saved you a spot.`, first ? "Move beside their ghost. No signup." : "Your turn on the trail."]
@@ -277,6 +279,7 @@ function showToday() {
        h("button", { class: "text-btn", onclick: openRescue }, "Not today")];
 
   const challenge = todaysChallenge();
+  const plan = todaysPlan();
 
   fill(screen, head,
     state.sample && h("button", { class: "banner", onclick: leaveSample }, "Sample data. Tap to go back to yours"),
@@ -293,17 +296,19 @@ function showToday() {
     weekStrip(),
     h("div", { class: "list" },
       !state.profile && row("tune", "Fit it to you", "4 taps, then the coach builds your set", () => openStart()),
+      plan && row("check", `Today’s plan: ${plan.name}`, planLine(plan), () => startPlan(plan)),
       sessionsIn(lastWeek()).length > 0 && state.weekSeen !== lastWeek() && row("play", "Your week is ready", "Tap through it, then share it", () => show(showWeek, lastWeek())),
       !duel && row("bolt", `Challenge: ${challenge.title.toLowerCase()}`, `Riya (demo) did ${challenge.riya} in ${DUEL_SECONDS}s. Beat her?`, () => startDuel(riyaDuel())),
       row("play", "Red light, green light", "40 seconds. March on lime, freeze on dark", startGame),
       habitRow(),
       state.sessions.length > 0 && !standalone() && !state.sample && row("today", "Keep it on your home screen", "Opens like an app, even offline", addToHome),
-      row("people", "Invite a friend", "They get your set, no signup", invite)));
+      row("people", "Nudge a friend", "Your words, with a set to match", openNudge)));
 }
 
+// Your last set as you really did it, or the waiting one if you have not moved yet.
+const setToShare = () => state.mine || waitingSet().moves.map(([id, sec]) => [id, sec, stepsFor(id, sec)]);
 function invite() {
-  const moves = state.mine || waitingSet().moves.map(([id, sec]) => [id, sec, stepsFor(id, sec)]);
-  sendSet({ from: state.name || "A friend", moves, hard: null, t: 0 },
+  sendSet({ from: state.name || "A friend", moves: setToShare(), hard: null, t: 0 },
     "Fancy a one-minute set with me? No signup.");
 }
 
@@ -480,7 +485,8 @@ function showTrail() {
       friendsBoard(),
       friends.length > 0 && h("section", { class: "card" }, h("h2", {}, "Steps together"),
         friends.map(([n, s]) => h("div", { class: "row between" }, h("span", {}, n), h("strong", { class: "lime" }, s)))),
-      h("button", { class: "btn-main", onclick: invite }, "Invite a friend"),
+      h("button", { class: "btn-main", onclick: openNudge }, "Nudge a friend"),
+      h("button", { class: "btn-second", onclick: invite }, "Invite someone new"),
     ],
     Rewards: () => [
       wardrobe(),
@@ -522,6 +528,12 @@ async function askCoach(text) {
 }
 
 function showCoach() {
+  const top = [h("header", { class: "top" }, h("span", { class: "brand" }, "Coach")),
+    h("div", { class: "tabs", role: "tablist" }, ["Ask the coach", "My plans"].map((name) =>
+      h("button", { role: "tab", "aria-selected": String(name === coachTab), class: name === coachTab ? "on" : "",
+        onclick: () => { coachTab = name; show("coach"); } }, name)))];
+  if (coachTab === "My plans") return fill(screen, top, myPlans());
+
   const box = h("textarea", { rows: 3, maxlength: 300, "aria-label": "Tell the coach about today",
     placeholder: "e.g. five minutes, hostel room, never done a push-up" });
   const out = h("div", {});
@@ -538,7 +550,7 @@ function showCoach() {
     out.scrollIntoView({ behavior: "smooth" });
   });
   fill(screen,
-    h("header", { class: "top" }, h("span", { class: "brand" }, "Coach")),
+    top,
     h("div", {}, h("h1", {}, "Make it fit you."), h("p", { class: "muted" }, "Say it in your own words.")),
     box,
     h("div", { class: "chips" }, ["Exhausted from exams", "My knees feel stiff", "First time, feeling awkward"]
@@ -564,6 +576,7 @@ function renderPlan(out) {
     chips(moves),
     h("ul", { class: "trace" }, (p.trace || []).map((t, i) => h("li", { style: `--n:${i}` }, String(t)))),
     h("button", { class: "btn-main", onclick: () => start({ from: null, moves, hard: null, fixed: true }) }, "Start this set"),
+    state.plans.length < MAX_PLANS && h("button", { class: "btn-second", onclick: () => show(showBuilder, undefined, moves.map((m) => [m[0], Math.max(10, Math.min(30, m[1]))])) }, "Save as my plan"),
     state.profile && h("button", { class: "btn-second", onclick: addReminder }, `Remind me ${goal()} days a week at ${state.profile.when}`)));
 }
 

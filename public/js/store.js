@@ -5,7 +5,7 @@ const blank = () => ({
   movedOn: null, away: false, bonusOn: null, muted: false,
   reps: {}, wins: 0, comebacks: 0, duel: null, duelSeen: "", board: {}, rivalry: {},
   profile: null, habitDay: "", effort: 0, lastEffort: "", mine: null,
-  outfit: "", looks: [], weekSeen: "",
+  outfit: "", looks: [], weekSeen: "", plans: [],
 });
 
 let state = loadState();
@@ -63,13 +63,13 @@ function readSet(raw) {
   const hard = Array.isArray(raw.h)
     ? [num(raw.h[0], 0, moves.length - 1), str(raw.h[1], 80)]
     : null;
-  return { from: str(raw.n, 16) || "A friend", moves, hard, t: num(raw.t, 0, 100000), outfit: readLook(raw.o), relay: readRelay(raw.c) };
+  return { from: str(raw.n, 16) || "A friend", moves, hard, t: num(raw.t, 0, 100000), outfit: readLook(raw.o), relay: readRelay(raw.c), nudge: str(raw.g, 100) };
 }
 
-const setKey = (s) => JSON.stringify([s.from, s.moves, s.hard]);
+const setKey = (s) => JSON.stringify([s.from, s.moves, s.hard, s.nudge || ""]);
 const baseUrl = () => location.href.split("#")[0];
 const setLink = (set) =>
-  `${baseUrl()}#s=${encode({ v: 1, n: set.from, m: set.moves, h: set.hard, t: set.t, p: set.pair, k: weekDays(), w: weekStart(today()),
+  `${baseUrl()}#s=${encode({ v: 1, n: set.from, m: set.moves, h: set.hard, t: set.t, p: set.pair, g: set.nudge || undefined, k: weekDays(), w: weekStart(today()),
     o: state.outfit || undefined, c: set.relay ? [set.relay.legs, set.relay.steps, set.relay.names] : undefined })}`;
 // A challenge link: name, move, reps, your usual, shared steps and your days this week.
 const duelUrl = (d) => `${baseUrl()}#d=${encode({ v: 1, n: d.from, e: d.move, c: d.count, u: d.usual, t: d.t, p: d.pair, k: weekDays(), w: weekStart(today()), o: state.outfit || undefined })}`;
@@ -88,8 +88,16 @@ function remember(name, raw) {
 }
 const restoreLink = () =>
   `${baseUrl()}#r=${encode({ name: state.name, steps: state.steps, days: state.days, shared: state.shared,
-    profile: state.profile, wins: state.wins, looks: state.looks, outfit: state.outfit, sessions: state.sessions.slice(-40) })}`;
+    profile: state.profile, wins: state.wins, looks: state.looks, plans: state.plans, outfit: state.outfit, sessions: state.sessions.slice(-40) })}`;
 
+function readPlans(list) {
+  return (Array.isArray(list) ? list : []).slice(0, 5).map((p) => ({
+    name: str(p?.name, 24) || "My plan",
+    moves: (Array.isArray(p?.moves) ? p.moves : []).slice(0, 6)
+      .filter((m) => Array.isArray(m) && Object.hasOwn(MOVES, m[0])).map((m) => [m[0], num(m[1], 10, 30)]),
+    days: (Array.isArray(p?.days) ? p.days : []).filter((d) => Number.isInteger(d) && d >= 0 && d < 7),
+  })).filter((p) => p.moves.length);
+}
 function readProfile(p) {
   if (!p || typeof p !== "object") return null;
   return { level: num(p.level, 0, 2), knees: !!p.knees, goal: [2, 3, 5].includes(p.goal) ? p.goal : 3,
@@ -115,6 +123,7 @@ function readLink() {
           .map((s) => ({ d: s.d, steps: num(s.steps, 0, 500), with: str(s.with, 16), ...(s.duel && { duel: true }), ...([2, 3, 5].includes(s.g) && { g: s.g }) }));
         state.profile = readProfile(raw.profile);
         state.wins = num(raw.wins, 0, 10000);
+        state.plans = readPlans(raw.plans);
         state.looks = (Array.isArray(raw.looks) ? raw.looks : []).filter(readLook);
         state.outfit = state.looks.includes(raw.outfit) ? raw.outfit : "";
         save();
