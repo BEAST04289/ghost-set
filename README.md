@@ -1,4 +1,8 @@
-# Ghost Set
+# Ghosted
+
+*The one time you’ll want to be ghosted.*
+
+**Open the app:** https://ghosted-bay.vercel.app
 
 A one-minute workout a friend saved for you. Open their link, move beside their ghost, send one back. No signup.
 

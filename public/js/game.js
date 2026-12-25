@@ -227,16 +227,16 @@ function storyCard(big, title, sub) {
   text(big, 1250, 280, "#B7FF00");
   text(title, 1390, 70, "#F4F7F2");
   text(sub, 1480, 46, "#A4AEA5", 500);
-  text("Ghost Set", 1740, 54, "#F4F7F2");
+  text("Ghosted", 1740, 54, "#F4F7F2");
   text("Every rep moves you forward", 1815, 40, "#B7FF00", 500);
   return c;
 }
 
 function shareStory(big, title, sub) {
   storyCard(big, title, sub).toBlob(async (blob) => {
-    const file = new File([blob], "ghost-set.png", { type: "image/png" });
+    const file = new File([blob], "ghosted.png", { type: "image/png" });
     if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] }).catch(() => {});
-    h("a", { href: URL.createObjectURL(blob), download: "ghost-set.png" }).click();
+    h("a", { href: URL.createObjectURL(blob), download: "ghosted.png" }).click();
     toast("Story image saved");
   });
 }
@@ -287,7 +287,7 @@ function addReminder() {
     `RRULE:FREQ=WEEKLY;BYDAY=${days.join(",")}`, `SUMMARY:${nudge()}`, `URL:${baseUrl()}`,
     "BEGIN:VALARM", "TRIGGER:PT0M", "ACTION:DISPLAY", "DESCRIPTION:One small step", "END:VALARM",
     "END:VEVENT", "END:VCALENDAR"].join("\r\n");
-  h("a", { href: URL.createObjectURL(new Blob([ics], { type: "text/calendar" })), download: "ghost-set.ics" }).click();
+  h("a", { href: URL.createObjectURL(new Blob([ics], { type: "text/calendar" })), download: "ghosted.ics" }).click();
   toast(`Open the file to add ${days.length} reminders a week at ${at}`);
 }
 

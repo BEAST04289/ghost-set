@@ -245,7 +245,7 @@ function showToday() {
   const moves = forPlayer(set).moves;
 
   const head = h("header", { class: "top" },
-    h("span", { class: "brand" }, "Ghost Set"),
+    h("span", { class: "brand" }, "Ghosted"),
     h("div", { class: "row" },
       h("button", { class: "tag", onclick: () => show("trail"), "aria-label": weeksText(flame().weeks) }, icon("flame"), flame().weeks),
       h("button", { class: "pill", onclick: () => show("trail") }, `${state.steps} steps`)));
@@ -260,7 +260,7 @@ function showToday() {
 
   const [headline, sub] = duel
     ? [`${who} challenged you.`, `${MOVES[duel.move].name} for ${DUEL_SECONDS} seconds. ${who} did ${duel.count}.`]
-    : away >= 2 ? ["Welcome back.", `Your ${state.steps} steps are still here. Today is shorter, and coming back adds 10.`]
+    : away >= 2 ? ["Welcome back.", `You ghosted us, but your ${state.steps} steps stayed. Today is shorter, and coming back adds 10.`]
     : doneToday ? ["You showed up today.", "That is enough. Anything more is a bonus."]
     : first || !set.demo ? [`${who} saved you a spot.`, first ? "Move beside their ghost. No signup." : "Your turn on the trail."]
     : ["One small step today.", `${who} is waiting on the trail.`];
@@ -384,7 +384,7 @@ function showResult(set, result, out) {
       relay: set.relay
         ? { legs: set.relay.legs + 1, steps: set.relay.steps + steps, names: [...set.relay.names, state.name].slice(-4) }
         : { legs: 1, steps, names: [state.name] },
-      t: friend && !set.demo ? state.shared[friend] : steps, pair: friend && !set.demo ? friend : undefined }, "I did mine. Saved you a spot: 60 seconds, no signup.");
+      t: friend && !set.demo ? state.shared[friend] : steps, pair: friend && !set.demo ? friend : undefined }, "You’ve been ghosted. I did my minute, now move beside my ghost. No signup.");
   };
 
   fill(screen,

@@ -1,4 +1,4 @@
-"""Ghost Set coach: a small agent that turns a person's own words into a safe beginner set.
+"""Ghosted coach: a small agent that turns a person's own words into a safe beginner set.
 
 Flow: safety check -> Gemini with three tools -> validator -> (one retry) -> built-in rules.
 No packages needed, only the Python standard library.

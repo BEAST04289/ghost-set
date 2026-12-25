@@ -26,5 +26,5 @@ class Local(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8000))
-    print(f"Ghost Set on http://localhost:{port}")
+    print(f"Ghosted on http://localhost:{port}")
     ThreadingHTTPServer(("", port), functools.partial(Local, directory=str(ROOT / "public"))).serve_forever()
