@@ -4,6 +4,15 @@ A one-minute workout a friend saved for you. Open their link, move beside their 
 
 Built for people just starting out. Theme: **every rep moves you forward**, so each rep is a step on a trail that never goes backwards.
 
+## What keeps people coming back
+
+- **Ghost sets:** you move beside what your friend really did, and their note appears at the part they found hard.
+- **30-second challenges:** the first round is most reps. After that you are scored against your own usual, so a beginner can beat a fitter friend.
+- **A weekly flame:** you choose 2, 3 or 5 days a week. One missed week a month covers itself, and a friend challenge can bring a lost flame back.
+- **It adapts:** say "too hard" and the next set is shorter. Say "easy" and it grows a little.
+- **Not today:** an easier set, a friend's saved set, or tomorrow. Steps are never taken away.
+- Also: story cards, badges, a friends board ranked by days shown up, one small daily habit, and calendar reminders.
+
 ## Run it
 
     python dev_server.py          # then open http://localhost:8000
@@ -27,10 +36,12 @@ The key lives only in Vercel. Never commit it.
 | `public/js/store.js` | Progress on the phone, and packing a workout into a link |
 | `public/js/figure.js` | Stick figures that show each move |
 | `public/js/player.js` | The workout: timing, ghost, friend's note, sound and voice |
-| `public/js/app.js` | Today, result, send, trail and coach screens |
+| `public/js/ui.js` | Elements, icons, motion and the walking scene |
+| `public/js/game.js` | Weekly flame, challenge scoring, friends board, badges, story card, 4-tap start, reminders |
+| `public/js/app.js` | Today, result, send, challenge, trail and coach screens |
 | `api/coach.py` | The AI coach |
 
-A link looks like `/#s=...`. The part after `#` holds the moves, the friend's name and note, and the shared step count. It is never sent to a server, and every field is checked before use.
+A link looks like `/#s=...` (a set) or `/#d=...` (a challenge). The part after `#` holds the moves, the friend's name and note, and the shared step count. It is never sent to a server, and every field is checked before use.
 
 ## The coach
 
@@ -65,6 +76,8 @@ These results come from the rules. Safety rows are the same with AI, because tha
 
 ## Limits
 
+- Challenge reps are counted by the person, so it runs on honesty.
+- A friend's days on the board update only when they send a link.
 - Progress stays in one browser. The Trail screen can copy a restore link.
 - No database, so the app cannot measure how many people return after a miss.
 - "Demo: skip 3 days" only pretends time has passed.

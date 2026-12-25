@@ -3,8 +3,8 @@ const STORE_KEY = "ghostset.v1";
 const blank = () => ({
   name: "", steps: 0, days: 0, shared: {}, sessions: [], inbox: [], flags: [],
   movedOn: null, away: false, bonusOn: null, muted: false,
-  flame: 0, flameDay: null, bestFlame: 0, passMonth: "", passUsed: 0, asleep: null,
-  reps: {}, wins: 0, comebacks: 0, duel: null, duelSeen: "", board: {}, profile: null, habitDay: "",
+  reps: {}, wins: 0, comebacks: 0, duel: null, duelSeen: "", board: {}, rivalry: {},
+  profile: null, habitDay: "", effort: 0, lastEffort: "", mine: null,
 });
 
 let state = loadState();
@@ -61,9 +61,9 @@ function readSet(raw) {
 const setKey = (s) => JSON.stringify([s.from, s.moves, s.hard]);
 const baseUrl = () => location.href.split("#")[0];
 const setLink = (set) =>
-  `${baseUrl()}#s=${encode({ v: 1, n: set.from, m: set.moves, h: set.hard, t: set.t, k: weekDays() })}`;
-// A challenge link: name, move, reps, your usual, shared steps and days this week.
-const duelUrl = (d) => `${baseUrl()}#d=${encode({ v: 1, n: d.from, e: d.move, c: d.count, u: d.usual, t: d.t, k: weekDays() })}`;
+  `${baseUrl()}#s=${encode({ v: 1, n: set.from, m: set.moves, h: set.hard, t: set.t, k: weekDays(), w: weekStart(today()) })}`;
+// A challenge link: name, move, reps, your usual, shared steps and your days this week.
+const duelUrl = (d) => `${baseUrl()}#d=${encode({ v: 1, n: d.from, e: d.move, c: d.count, u: d.usual, t: d.t, k: weekDays(), w: weekStart(today()) })}`;
 function readDuel(raw) {
   if (!raw || !CHALLENGES.some((c) => c.move === raw.e)) return null;
   return { from: str(raw.n, 16) || "A friend", move: raw.e, count: num(raw.c, 0, 200), usual: num(raw.u, 0, 200), t: num(raw.t, 0, 100000) };
@@ -71,10 +71,17 @@ function readDuel(raw) {
 function remember(name, raw) {
   if (raw.t) state.shared[name] = Math.max(state.shared[name] || 0, num(raw.t, 0, 100000));
   state.board = Object.fromEntries([...Object.entries(state.board).filter(([n]) => n !== name),
-    [name, { k: num(raw.k, 0, 7) }]].slice(-5));
+    [name, { k: num(raw.k, 0, 7), w: str(raw.w, 10) }]].slice(-5));
 }
 const restoreLink = () =>
-  `${baseUrl()}#r=${encode({ name: state.name, steps: state.steps, days: state.days, shared: state.shared, sessions: state.sessions.slice(-14) })}`;
+  `${baseUrl()}#r=${encode({ name: state.name, steps: state.steps, days: state.days, shared: state.shared,
+    profile: state.profile, sessions: state.sessions.slice(-40) })}`;
+
+function readProfile(p) {
+  if (!p || typeof p !== "object") return null;
+  return { level: num(p.level, 0, 2), knees: !!p.knees, goal: [2, 3, 5].includes(p.goal) ? p.goal : 3,
+    when: /^([01]\d|2[0-3]):[0-5]\d$/.test(p.when) ? p.when : "18:00" };
+}
 
 // Returns a friend's set if the page was opened from one.
 function readLink() {
@@ -90,9 +97,10 @@ function readLink() {
         state.name = str(raw.name, 16);
         state.shared = Object.fromEntries(Object.entries(raw.shared || {}).slice(0, 20)
           .map(([k, v]) => [str(k, 16), num(v, 0, 100000)]));
-        state.sessions = (Array.isArray(raw.sessions) ? raw.sessions : []).slice(-14)
-          .filter((s) => /^\d{4}-\d\d-\d\d$/.test(s?.d))
-          .map((s) => ({ d: s.d, steps: num(s.steps, 0, 500), with: str(s.with, 16) }));
+        state.sessions = (Array.isArray(raw.sessions) ? raw.sessions : []).slice(-40)
+          .filter((s) => /^\d{4}-\d\d-\d\d$/.test(s?.d) && daysBetween(s.d, today()) >= 0 && daysBetween(s.d, today()) < 400)
+          .map((s) => ({ d: s.d, steps: num(s.steps, 0, 500), with: str(s.with, 16), ...(s.duel && { duel: true }) }));
+        state.profile = readProfile(raw.profile);
         save();
       }
       return null;

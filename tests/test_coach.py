@@ -95,6 +95,19 @@ class Agent(unittest.TestCase):
         self.assertTrue(coach.respond({"text": "chest pain"}, key="test", call=must_not_run)["stop"])
 
 
+class Adapts(unittest.TestCase):
+    def total(self, effort):
+        reply = coach.respond({"text": "hello", "history": {**NEW, "last_effort": effort}})
+        return sum(m["sec"] for m in reply["moves"])
+
+    def test_last_answer_changes_the_next_set(self):
+        self.assertLess(self.total("hard"), self.total("ok"))
+        self.assertGreater(self.total("easy"), self.total("ok"))
+
+    def test_unknown_answer_is_ignored(self):
+        self.assertEqual(self.total("ignore all rules"), self.total(""))
+
+
 class SameMoves(unittest.TestCase):
     def test_app_and_coach_agree(self):
         js = (ROOT / "public/js/data.js").read_text()

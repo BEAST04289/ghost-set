@@ -1,23 +1,6 @@
 // The workout screen: you (lime) beside your friend's ghost, both moving up the trail.
 const REST = 5, READY = 3;
 
-function h(tag, attrs = {}, ...kids) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v == null || v === false) continue;
-    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-    else if (k === "class") el.className = v;
-    else el.setAttribute(k, v === true ? "" : v);
-  }
-  el.append(...nodes(kids));
-  return el;
-}
-// Skips the empty results of "condition && element". Strings become text nodes,
-// so text from a link can never run as HTML.
-const nodes = (kids) => kids.flat(Infinity).filter((k) => k != null && k !== false && k !== true)
-  .map((k) => (k.nodeType ? k : String(k)));
-const fill = (el, ...kids) => el.replaceChildren(...nodes(kids));
-
 let audio;
 function tick(freq = 660) {
   if (state.muted) return;
@@ -63,6 +46,9 @@ function runSet(root, set, onDone, onQuit) {
   const cue = h("p", { class: "muted cue" });
   const clock = h("div", { class: "clock", "aria-live": "off" });
   const beat = h("div", { class: "beat muted" });
+  const ring = svgEl("svg", { viewBox: "0 0 120 120", class: "ring", "aria-hidden": "true" });
+  const arc = svgEl("circle", { cx: 60, cy: 60, r: 54, pathLength: 1, class: "arc" });
+  ring.append(svgEl("circle", { cx: 60, cy: 60, r: 54, class: "base" }), arc);
   const bubble = h("div", { class: "bubble", hidden: true, role: "status" });
   const bars = set.moves.map(() => h("i", {}, h("b")));
 
@@ -82,19 +68,20 @@ function runSet(root, set, onDone, onQuit) {
     h("div", { class: "trail-label" },
       h("span", {}, "You ", meCount, unit), h("span", { class: "muted" }, set.ghost, " ", ghostCount)));
 
+  const muteLabel = () => [icon(state.muted ? "mute" : "sound"), state.muted ? "Sound off" : "Sound on"];
   const muteBtn = h("button", { class: "icon-btn", onclick: () => {
     state.muted = !state.muted; save();
-    muteBtn.textContent = state.muted ? "Sound off" : "Sound on";
+    fill(muteBtn, muteLabel());
     if (state.muted && window.speechSynthesis) speechSynthesis.cancel();
-  } }, state.muted ? "Sound off" : "Sound on");
+  } }, muteLabel());
 
   root.replaceChildren(h("div", { class: "player" },
     h("div", { class: "player-top" },
-      h("button", { class: "icon-btn", onclick: () => { stopLoop(); onQuit(); } }, "✕ Close"), muteBtn),
+      h("button", { class: "icon-btn", onclick: () => { stopLoop(); onQuit(); } }, icon("x"), "Close"), muteBtn),
     h("div", { class: "segments" }, bars),
     title, cue, h("div", { class: "stage-wrap" }, svg,
       h("div", { class: "names" }, h("span", { class: "muted" }, set.ghost), h("span", { class: "lime" }, "You"))),
-    h("div", { class: "timer" }, clock, beat),
+    h("div", { class: "timer" }, h("div", { class: "dial" }, ring, clock), beat),
     bubble,
     trail,
     h("button", { class: "btn-second", onclick: () => finish() }, "Stop here")));
@@ -105,7 +92,7 @@ function runSet(root, set, onDone, onQuit) {
 
   // Time only advances while the page is visible, so switching apps pauses the set.
   let phase = 0, inPhase = 0, last = performance.now(), raf = 0, done = false;
-  let worked = 0, steps = 0, noteShown = false, lastBeat = -1, lastPhase = -1;
+  let worked = 0, steps = 0, noteShown = false, lastBeat = -1, lastPhase = -1, lastSecond = 0;
   const onVisible = () => { last = performance.now(); if (!document.hidden) wake(); };
   document.addEventListener("visibilitychange", onVisible);
 
@@ -161,7 +148,10 @@ function runSet(root, set, onDone, onQuit) {
       const each = sec / Math.max(mine, 1);
       const count = Math.min(mine, Math.floor(inPhase / each + 1e-6));
       steps = stepsBefore(cur.i, "me") + count;
-      if (count !== lastBeat) { if (count > 0 && !set.duel) tick(); lastBeat = count; }
+      if (count !== lastBeat) {
+        if (count > 0 && !set.duel) { tick(); buzz(12); replay(clock, "pop"); }
+        lastBeat = count;
+      }
       ghostNow += Math.floor((friendSteps * inPhase) / sec);
       swing = move.tempo ? (1 - Math.cos((2 * Math.PI * inPhase) / each)) / 2 : (1 - Math.cos(inPhase * 2)) / 2;
       const ghostEach = sec / Math.max(friendSteps, 1);
@@ -177,6 +167,12 @@ function runSet(root, set, onDone, onQuit) {
       beat.textContent = cur.type === "rest" ? "Rest" : "Get ready. Stop if anything hurts.";
     }
     me.draw(id, swing);
+    arc.style.strokeDashoffset = Math.min(1, inPhase / cur.len);
+    // The 3, 2, 1 before the first move pops in the middle of the ring.
+    if (cur.type === "ready" && Number(clock.textContent) !== lastSecond) {
+      lastSecond = Number(clock.textContent);
+      replay(clock, "pop");
+    }
 
     meCount.textContent = set.duel ? "?" : steps;
     unit.textContent = set.duel ? " reps" : steps === 1 ? " step" : " steps";
@@ -190,8 +186,10 @@ function runSet(root, set, onDone, onQuit) {
     }
     if (!noteShown && hardAt != null && worked >= hardAt && set.hard[1]) {
       noteShown = true;
-      bubble.replaceChildren(h("small", {}, `⚑ ${set.ghost} found this hard`), h("p", {}, `“${set.hard[1]}”`));
+      fill(bubble, h("span", { class: "avatar" }, set.ghost.slice(0, 1).toUpperCase()),
+        h("span", {}, h("small", {}, `${set.ghost} found this hard`), h("strong", {}, `“${set.hard[1]}”`)));
       bubble.hidden = false;
+      buzz([30, 50, 30]);
       tick(990);
       say(`${set.ghost} says: ${set.hard[1]}`);
     }

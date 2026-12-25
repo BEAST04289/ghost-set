@@ -1,9 +1,10 @@
-// Screens: Today, Set (player.js), Result and send, Trail, Coach.
+// Screens: Today, Set (player.js), Result and send, Challenge, Trail, Coach.
 const screen = document.getElementById("screen");
 const nav = document.getElementById("nav");
 const sheet = document.getElementById("sheet");
 let linked = null;      // friend's set from the link that opened the app
 let coachPlan = null;   // last reply from the coach
+let current = null;     // the screen being shown
 
 const UNLOCKS = Object.entries(MOVES).filter(([, m]) => m.unlock).sort((a, b) => a[1].unlock - b[1].unlock);
 const nextUnlock = (steps) => UNLOCKS.find(([, m]) => m.unlock > steps);
@@ -16,18 +17,24 @@ function toast(text) {
   toast.t = setTimeout(() => el.classList.remove("show"), 2600);
 }
 
+const TABS = ["today", "trail", "coach"];
 function show(view, ...args) {
   closeSheet();
-  const tabs = { today: showToday, trail: showTrail, coach: showCoach };
-  nav.hidden = !tabs[view];
-  for (const b of nav.children) b.classList.toggle("on", b.dataset.tab === view);
-  screen.scrollTop = 0;
-  (tabs[view] || view)(...args);
+  const views = { today: showToday, trail: showTrail, coach: showCoach };
+  const tab = TABS.indexOf(view);
+  nav.hidden = tab < 0;
+  if (tab >= 0) nav.style.setProperty("--i", tab);
+  for (const b of nav.querySelectorAll("button")) b.classList.toggle("on", b.dataset.tab === view);
+  const changed = current !== view;
+  current = view;
+  if (changed) screen.scrollTop = 0;
+  (views[view] || view)(...args);
+  if (changed) replay(screen, "enter");
 }
 
 /* ---------- shared pieces ---------- */
 const chips = (moves) => h("div", { class: "chips" },
-  moves.map(([id, sec]) => h("span", { class: "chip" }, `${MOVES[id].name} · ${sec}s`)));
+  moves.map(([id, sec]) => h("span", { class: "chip" }, `${MOVES[id].name}, ${sec}s`)));
 
 function waitingSet() {
   if (linked) return linked;
@@ -36,36 +43,59 @@ function waitingSet() {
   return DEMO_SETS[state.sessions.length % DEMO_SETS.length];
 }
 
-// Turn any set into what the player needs.
+// Turn any set into what the player needs: swap knee moves if asked, and apply your
+// "too hard / easy" answers. The ghost's steps scale with the time, so the race stays fair.
 const EASY_ON_KNEES = { sitstand: "march", wallsit: "wallpush", plank: "wallpush", birddog: "march" };
-const fit = (m) => state.profile?.knees && EASY_ON_KNEES[m[0]]
-  ? [EASY_ON_KNEES[m[0]], m[1], stepsFor(EASY_ON_KNEES[m[0]], m[1])] : [m[0], m[1], m[2] ?? stepsFor(m[0], m[1])];
+function fit([id, sec, ghost], adjust) {
+  const swap = state.profile?.knees && EASY_ON_KNEES[id];
+  const move = swap || id;
+  const time = Math.max(10, Math.min(30, sec + adjust));
+  const steps = swap || ghost == null ? stepsFor(move, time) : Math.round((ghost * time) / sec);
+  return [move, time, steps];
+}
 const forPlayer = (set) => ({
-  moves: set.moves.map(fit),
+  moves: set.moves.map((m) => fit(m, set.fixed ? 0 : state.effort)),
   ghost: set.self ? "Past you" : set.from || "Pace",
   friend: set.self ? null : set.from || null,
   demo: !!set.demo,
   hard: set.hard || null,
 });
-// A coming-back set is shorter: first two moves plus the friend's hard one if different.
+// A coming-back set is shorter: the first three moves, keeping the friend's note.
 const shorter = (set) => ({ ...set, moves: set.moves.slice(0, 3),
   hard: set.hard && set.hard[0] < 3 ? set.hard : set.hard ? [2, set.hard[1]] : null });
+const lengthOf = (moves) => {
+  const seconds = moves.reduce((n, m) => n + m[1], 0) + REST * (moves.length - 1);
+  return seconds <= 80 ? "About a minute" : `About ${Math.round(seconds / 30) / 2} minutes`;
+};
 
 function start(set) {
   closeSheet();
   nav.hidden = true;
+  current = null;
   const s = forPlayer(set);
   runSet(screen, s, (result) => record(s, result), () => show("today"));
 }
 
-// Bank a finished workout: bonuses, shared trail, flame.
-function addSteps(steps, friend, secs) {
+// Split a step total back over the moves, so a friend races what you really did.
+function asDone(moves, steps) {
+  let left = steps;
+  return moves.map((m, i) => {
+    const done = i === moves.length - 1 ? left : Math.min(left, stepsFor(m[0], m[1]));
+    left -= done;
+    return [m[0], m[1], done];
+  });
+}
+
+// Bank a finished workout: bonuses, week goal and shared trail.
+function addSteps(steps, friend, secs, duel = false) {
   const comeback = daysAway() >= 2;
   const bonusDue = comeback && (!state.bonusOn || daysBetween(state.bonusOn, today()) >= 7);
   const bonus = bonusDue ? 10 : 0;
   if (bonusDue) state.bonusOn = today();
   if (comeback) state.comebacks += 1;
   const before = state.steps;
+  const daysBefore = weekDays();
+  const flameBefore = flame().weeks;
   // Checkpoint: every 5th day you show up. Days in total, not in a row, so it cannot be broken.
   let checkpoint = 0;
   if (lastSession()?.d !== today()) {
@@ -75,17 +105,19 @@ function addSteps(steps, friend, secs) {
   const gained = steps + bonus + checkpoint;
   state.steps += gained;
   if (friend) state.shared[friend] = (state.shared[friend] || 0) + gained;
-  state.sessions.push({ d: today(), steps: gained, with: friend || "", secs });
+  state.sessions.push({ d: today(), steps: gained, with: friend || "", secs, ...(duel && { duel: true }) });
   state.sessions = state.sessions.slice(-400);
   state.away = false;
   state.movedOn = null;
-  return { bonus, checkpoint, before };
+  const goalHit = daysBefore < goal() && weekDays() >= goal();
+  const revived = duel && flame().weeks > flameBefore + (goalHit ? 1 : 0);
+  return { bonus, checkpoint, before, goalHit, revived };
 }
 
 function record(set, result) {
   if (result.steps === 0) { toast("No steps yet. Come back whenever you like."); return show("today"); }
   const out = addSteps(result.steps, set.friend, result.seconds);
-  out.relit = lightFlame(false);
+  state.mine = asDone(set.moves, result.steps);
   // Their link is now answered, and their note is pinned to your trail.
   state.inbox.forEach((s) => { if (s.from === set.friend) s.done = true; });
   if (linked?.from === set.friend) linked = null;
@@ -96,26 +128,39 @@ function record(set, result) {
   show(showResult, set, result, out);
 }
 
+const bonusLines = (out) => [
+  out.goalHit && h("p", { class: "unlock" }, `Week goal reached. ${weeksText(flame().weeks)}.`),
+  out.revived && h("p", { class: "unlock" }, "Your flame is back."),
+  out.checkpoint > 0 && h("p", { class: "unlock" }, `${state.days} days you showed up. +${out.checkpoint}`),
+  out.bonus > 0 && h("p", { class: "lime" }, `+${out.bonus} for coming back`),
+];
+
 /* ---------- Challenge ---------- */
 function startDuel(them) {
   closeSheet();
   nav.hidden = true;
+  current = null;
   runSet(screen, { duel: true, moves: [[them.move, DUEL_SECONDS, them.count]], ghost: them.from, hard: null },
     () => show(showCount, them), () => show("today"));
 }
 
 function showCount(them) {
   let count = usualOf(them.move) || (them.move === "march" ? 20 : 6);
-  const big = h("strong", { class: "big" }, count);
-  const change = (by) => { count = Math.max(0, Math.min(200, count + by)); big.textContent = count; };
-  fill(screen, 
+  const big = h("strong", { class: "huge" }, count);
+  const change = (by) => {
+    count = Math.max(0, Math.min(200, count + by));
+    big.textContent = count;
+    replay(big, "pop");
+    buzz(8);
+  };
+  fill(screen,
     h("h1", {}, "How many did you do?"),
     h("p", { class: "muted" }, `${MOVES[them.move].name}, ${DUEL_SECONDS} seconds. Honest counts only.`),
-    h("section", { class: "card hero center" }, big,
+    h("div", { class: "center counter" }, big,
       h("div", { class: "row center" }, [-5, -1, 1, 5].map((by) =>
         h("button", { class: "round", onclick: () => change(by) }, by > 0 ? `+${by}` : by)))),
     h("button", { class: "btn-main", onclick: () => finishDuel(them, count) }, "See who won"),
-    h("button", { class: "btn-second", onclick: () => show("today") }, "Cancel"));
+    h("button", { class: "text-btn", onclick: () => show("today") }, "Cancel"));
 }
 
 function finishDuel(them, count) {
@@ -124,9 +169,10 @@ function finishDuel(them, count) {
   const verdict = judge(me, them);
   const prize = { win: 10, tie: 5, loss: 0 }[verdict.result];
   state.reps[them.move] = [...(state.reps[them.move] || []), count].slice(-3);
+  const [won, lost] = rivalry(them.from);
+  state.rivalry[them.from] = [won + (verdict.result === "win"), lost + (verdict.result === "loss")];
   if (verdict.result === "win") state.wins += 1;
-  const out = addSteps(count + prize, them.from, DUEL_SECONDS);
-  out.relit = lightFlame(true);
+  const out = addSteps(count + prize, them.from, DUEL_SECONDS, true);
   if (them.key) { state.duelSeen = them.key; state.duel = null; }
   save();
   show(showVerdict, them, me, verdict, prize, out);
@@ -135,10 +181,11 @@ function finishDuel(them, count) {
 function showVerdict(them, me, verdict, prize, out) {
   const headline = { win: `You beat ${them.from}!`, loss: `${them.from} takes this one.`, tie: "Dead heat." }[verdict.result];
   const top = Math.max(me.count, them.count, 1);
-  const bar = (label, p, mine) => h("div", {},
-    h("div", { class: "row between" }, h("span", { class: mine ? "lime" : "muted" }, label),
-      h("strong", {}, verdict.fair ? `${p.count} reps · ${Math.round((100 * p.count) / p.usual)}% of usual` : `${p.count} reps`)),
-    h("div", { class: "meter" }, h("b", { class: mine ? "" : "them", style: `width:${(100 * p.count) / top}%` })));
+  const bar = (label, p, mine) => h("div", { class: "versus" + (mine ? " me" : "") },
+    h("div", { class: "row between" }, h("strong", {}, label),
+      h("span", {}, verdict.fair ? `${p.count} reps, ${Math.round((100 * p.count) / p.usual)}% of usual` : `${p.count} reps`)),
+    h("div", { class: "meter" }, h("b", { style: `width:${(100 * p.count) / top}%` })));
+  const [won, lost] = rivalry(them.from);
   const name = h("input", { maxlength: 16, placeholder: "Your first name", value: state.name, "aria-label": "Your name" });
   const rematch = () => {
     state.name = name.value.trim();
@@ -147,135 +194,116 @@ function showVerdict(them, me, verdict, prize, out) {
     const url = duelUrl({ from: state.name, move: them.move, count: me.count, usual: me.usual, t: state.shared[them.from] });
     openSend(url, `I did ${me.count} in ${DUEL_SECONDS}s. Beat that?`);
   };
-  fill(screen, 
-    h("header", { class: "top" }, h("span", { class: "brand" }, "Challenge")),
+  fill(screen,
     h("h1", {}, headline),
-    h("section", { class: "card hero" }, bar("You", me, true), bar(them.from, them, false),
-      h("p", { class: "muted small" }, verdict.fair ? "Scored against your own usual, so anyone can win." : "First round: most reps. Next time it is you against your own usual."),
-      prize > 0 && h("p", { class: "lime" }, `+${prize} bonus steps`),
-      bonusLines(out)),
+    h("p", { class: "muted" }, verdict.fair ? "Scored against your own usual, so anyone can win." : "First round: most reps. Next time it is you against your own usual."),
+    h("section", { class: "card" }, bar("You", me, true), bar(them.from, them, false),
+      h("p", { class: "row between small" }, h("span", { class: "muted" }, "All time"), h("strong", {}, `You ${won}, ${them.from} ${lost}`))),
+    prize > 0 && h("p", { class: "lime center" }, `+${prize} bonus steps`),
+    bonusLines(out),
     name,
     h("button", { class: "btn-main", onclick: rematch }, "Send a rematch"),
-    h("button", { class: "btn-second", onclick: () => shareStory(String(me.count), verdict.result === "win" ? `I beat ${them.from}` : `${MOVES[them.move].name} challenge`, `${DUEL_SECONDS} seconds. Your turn?`) }, "Share to your story"),
-    h("button", { class: "btn-second", onclick: () => show("today") }, "Done"));
+    h("div", { class: "pair" },
+      h("button", { class: "btn-second", onclick: () => shareStory(String(me.count), verdict.result === "win" ? `I beat ${them.from}` : `${MOVES[them.move].name} challenge`, `${DUEL_SECONDS} seconds. Your turn?`) }, "Share story"),
+      h("button", { class: "btn-second", onclick: () => show("today") }, "Done")));
+  if (verdict.result === "win" || out.goalHit) confetti();
 }
 
-const bonusLines = (out) => [
-  out.bonus > 0 && h("p", { class: "lime" }, `+${out.bonus} for coming back`),
-  out.checkpoint > 0 && h("p", { class: "unlock" }, `Checkpoint: ${state.days} days you showed up. +${out.checkpoint}`),
-  out.relit && h("p", { class: "unlock" }, `🔥 Flame relit: ${state.flame} days`),
-];
-
 /* ---------- Today ---------- */
+const row = (iconName, title, detail, onclick) => h("button", { class: "item", onclick },
+  icon(iconName),
+  h("span", { class: "grow" }, h("strong", {}, title), h("span", { class: "muted small" }, detail)),
+  icon("go"));
+
 function showToday() {
   const away = daysAway();
-  const moved = state.movedOn === today();
-  const doneToday = lastSession()?.d === today() && !state.away;
+  const first = !state.sessions.length;
   let set = waitingSet();
+  const doneToday = set.demo && lastSession()?.d === today() && !state.away;
   if (away >= 2) set = shorter(set);
+  const duel = state.duel;
+  const who = duel ? duel.from : set.from;
+  const moves = forPlayer(set).moves;
 
   const head = h("header", { class: "top" },
     h("span", { class: "brand" }, "Ghost Set"),
     h("div", { class: "row" },
-      h("button", { class: "icon-btn", onclick: () => show("trail"), "aria-label": "Flame days" }, `🔥 ${flameShown()}`),
+      h("button", { class: "tag", onclick: () => show("trail"), "aria-label": weeksText(flame().weeks) }, icon("flame"), flame().weeks),
       h("button", { class: "pill", onclick: () => show("trail") }, `${state.steps} steps`)));
 
-  if (moved) {
-    fill(screen, head,
+  if (state.movedOn === today()) {
+    return fill(screen, head,
       h("h1", {}, "See you tomorrow."),
       h("p", { class: "muted" }, "Rest is fine. Your trail stays exactly where it is."),
       h("button", { class: "btn-main", onclick: addReminder }, "Add a reminder"),
-      h("button", { class: "btn-second", onclick: () => { state.movedOn = null; save(); show("today"); } }, "I changed my mind"));
-    return;
+      h("button", { class: "text-btn", onclick: () => { state.movedOn = null; save(); show("today"); } }, "I changed my mind"));
   }
 
-  const headline = away >= 2 ? "Welcome back. Nothing reset."
-    : doneToday ? "You showed up today."
-    : "One small step today.";
-  const sub = away >= 2 ? `Your ${state.steps} steps are still here. This set is shorter, and coming back adds bonus steps.`
-    : doneToday ? "That is enough. Go again only if you want to."
-    : "About a minute. All you need is a wall and a chair.";
+  const [headline, sub] = duel
+    ? [`${who} challenged you.`, `${MOVES[duel.move].name} for ${DUEL_SECONDS} seconds. ${who} did ${duel.count}.`]
+    : away >= 2 ? ["Welcome back.", `Your ${state.steps} steps are still here. Today is shorter, and coming back adds 10.`]
+    : doneToday ? ["You showed up today.", "That is enough. Anything more is a bonus."]
+    : first || !set.demo ? [`${who} saved you a spot.`, first ? "Move beside their ghost. No signup." : "Your turn on the trail."]
+    : ["One small step today.", `${who} is waiting on the trail.`];
 
-  const duel = state.duel;
+  // One main button, chosen by what makes sense right now.
+  const actions = duel
+    ? [h("button", { class: "btn-main", onclick: () => startDuel(duel) }, "Accept challenge"),
+       h("button", { class: "text-btn", onclick: () => start(set) }, "Do a set instead")]
+    : doneToday
+    ? [h("button", { class: "btn-main", onclick: invite }, "Send a friend your set"),
+       h("button", { class: "text-btn", onclick: () => start(set) }, `Go again with ${who}`)]
+    : [h("button", { class: "btn-main", onclick: () => start(set) }, `Start with ${who}`),
+       h("button", { class: "text-btn", onclick: openRescue }, "Not today")];
+
   const challenge = todaysChallenge();
-  const asleep = state.flameDay && !flameShown();
   const next = nextUnlock(state.steps);
-  const prevMark = next ? next[1].unlock - 100 : 300;
-  const who = set.from;
 
   fill(screen, head,
-    h("h1", {}, headline),
-    h("p", { class: "muted" }, sub),
-    asleep && h("p", { class: "banner" }, "Your flame is asleep. A friend challenge wakes it."),
-    duel && h("section", { class: "card hero" },
-      h("strong", {}, `${duel.from} challenged you`),
-      h("p", {}, `${MOVES[duel.move].name}, ${DUEL_SECONDS} seconds. ${duel.from} did ${duel.count}.`),
-      h("button", { class: "btn-main", onclick: () => startDuel(duel) }, "Accept challenge")),
-    h("section", { class: "card hero" },
-      h("div", { class: "row" },
-        h("span", { class: "avatar" }, who.slice(0, 1).toUpperCase()),
-        h("div", {},
-          h("strong", {}, state.sessions.length && set.demo ? `${who} sent one back` : `${who} saved you a spot`),
-          h("p", { class: "muted small" }, set.demo ? "Demo friend · you move beside her ghost" : "You move beside their ghost"))),
-      chips(set.moves),
-      state.shared[who] > 0 && h("p", { class: "small" }, `Your trail with ${who}: ${state.shared[who]} steps`),
-      set.hard?.[1] && h("p", { class: "small lime" }, "⚑ A note is waiting at the hard part")),
-    h("button", { class: duel ? "btn-second" : "btn-main", onclick: () => start(set) }, `Start with ${who}`),
-    h("button", { class: "btn-second", onclick: openRescue }, "Not today"),
-    !state.profile && h("button", { class: "card option", onclick: () => openStart() },
-      h("strong", {}, "New here? 3 taps to fit it to you"), h("span", { class: "muted small" }, "The coach builds your first set.")),
-    h("button", { class: "card option", onclick: () => startDuel(riyaDuel()) },
-      h("span", { class: "lime small" }, "Today’s challenge"), h("strong", {}, `${challenge.title} · ${DUEL_SECONDS}s`),
-      h("span", { class: "muted small" }, `Demo friend Riya did ${challenge.riya}. Beat her?`)),
-    h("button", { class: "card row between", onclick: () => show("trail") },
-      h("div", { class: "grow" },
-        h("strong", {}, next ? `${next[1].unlock - state.steps} steps to ${next[1].name}` : "Every move unlocked"),
-        h("div", { class: "meter" }, h("b", { style: `width:${next ? (100 * (state.steps - prevMark)) / 100 : 100}%` })),
-        h("p", { class: "muted small" }, `Checkpoint in ${5 - (state.days % 5)} more ${5 - (state.days % 5) === 1 ? "day" : "days"} you show up`))),
-    habitCard(),
-    h("div", { class: "row between friends" },
-      h("span", { class: "muted" }, "Friends"),
-      h("button", { class: "pill", onclick: invite }, "Invite")),
-    h("button", { class: "text-btn", onclick: () => { state.away = true; state.movedOn = null; save(); show("today"); toast("Pretending 3 days passed"); } },
+    h("div", {}, h("h1", {}, headline), h("p", { class: "muted" }, sub)),
+    ghostScene(set.demo && who === set.from ? `${who} (demo)` : who, duel ? duel.move : "march"),
+    !duel && !doneToday && h("div", { class: "set-line" },
+      h("p", {}, `${lengthOf(moves)}: ${moves.map(([id]) => MOVES[id].name.toLowerCase()).join(", ")}.`),
+      set.hard?.[1] && h("p", { class: "lime" }, `${who} left a note at the hard part.`),
+      state.shared[who] > 0 && h("p", { class: "muted" }, `Your trail together: ${state.shared[who]} steps.`),
+      state.effort < 0 && h("p", { class: "muted" }, "Shorter today, because you said it was too hard."),
+      state.effort > 0 && h("p", { class: "muted" }, "A little longer, because it felt easy.")),
+    actions,
+    weekStrip(),
+    h("div", { class: "list" },
+      !state.profile && row("tune", "Fit it to you", "4 taps, then the coach builds your set", () => openStart()),
+      !duel && row("bolt", `Challenge: ${challenge.title.toLowerCase()}`, `Riya (demo) did ${challenge.riya} in ${DUEL_SECONDS}s. Beat her?`, () => startDuel(riyaDuel())),
+      habitRow(),
+      next && row("lock", `${next[1].unlock - state.steps} steps to ${next[1].name.toLowerCase()}`, "A new move opens on your trail", () => show("trail")),
+      row("people", "Invite a friend", "They get your set, no signup", invite)),
+    h("button", { class: "text-btn", onclick: () => { state.away = true; state.movedOn = null; save(); current = null; show("today"); toast("Pretending 3 days passed"); } },
       "Demo: skip 3 days"));
 }
 
 function invite() {
-  const set = waitingSet();
-  sendSet({ from: state.name || "A friend", moves: set.moves.map((m) => [m[0], m[1], m[2] ?? stepsFor(m[0], m[1])]), hard: null, t: 0 },
+  const moves = state.mine || waitingSet().moves.map(([id, sec]) => [id, sec, stepsFor(id, sec)]);
+  sendSet({ from: state.name || "A friend", moves, hard: null, t: 0 },
     "Fancy a one-minute set with me? No signup.");
 }
 
 /* ---------- Not today ---------- */
 function openRescue() {
   const option = (title, text, action) =>
-    h("button", { class: "card option", onclick: action }, h("strong", {}, title), h("span", { class: "muted small" }, text));
+    h("button", { class: "option", onclick: action }, h("strong", {}, title), h("span", { class: "muted small" }, text));
   const set = state.inbox[0] || waitingSet();
   openSheet(
     h("h2", {}, "That’s fine. Pick what fits."),
     option("Easier version", "30 seconds, two gentle moves. Counts in full.",
-      () => start({ from: null, moves: EASY_SET, hard: null })),
+      () => start({ from: null, moves: EASY_SET, hard: null, fixed: true })),
     option(`${set.from}’s saved set`, "Do it at your own pace. Counts in full.", () => start(set)),
     option("Move to tomorrow", "Once. After that it counts as missed.", () => {
-      const y = state.movedOn && daysBetween(state.movedOn, today()) <= 1;
-      if (y) return toast("Already moved once. Try the easier one?");
-      state.movedOn = today(); save(); show("today");
+      const already = state.movedOn && daysBetween(state.movedOn, today()) <= 1;
+      if (already) return toast("Already moved once. Try the easier one?");
+      state.movedOn = today(); save(); current = null; show("today");
     }),
     h("a", { class: "text-btn", target: "_blank", rel: "noopener",
       href: `https://wa.me/?text=${encodeURIComponent("I nearly skipped today. Send me a set or a push? " + baseUrl())}` },
       "Ask a friend for a boost"));
-}
-
-function addReminder() {
-  const d = new Date(Date.now() + 86400000);
-  const day = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
-  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:ghostset", "BEGIN:VEVENT", `UID:${Date.now()}@ghostset`,
-    `DTSTAMP:${day}T000000Z`, `DTSTART:${day}T180000`, "DURATION:PT5M", `SUMMARY:${nudge()}`,
-    `URL:${baseUrl()}`, "BEGIN:VALARM", "TRIGGER:PT0M", "ACTION:DISPLAY", "DESCRIPTION:One small step", "END:VALARM",
-    "END:VEVENT", "END:VCALENDAR"].join("\r\n");
-  const a = h("a", { href: URL.createObjectURL(new Blob([ics], { type: "text/calendar" })), download: "ghost-set.ics" });
-  a.click();
-  toast("Reminder file saved for 6 PM tomorrow");
 }
 
 /* ---------- Result ---------- */
@@ -289,24 +317,36 @@ function showResult(set, result, out) {
     : result.seconds >= result.total ? "Finished. Every rep moved you forward."
     : `${result.seconds} seconds done. That counts.`;
 
-  const count = h("strong", { class: "big" }, `+${steps}`);
+  const count = h("strong", { class: "huge" });
   const withLine = h("p", { class: "muted" });
-  const paint = () => {
-    count.textContent = `+${steps}`;
-    withLine.textContent = friend ? `Your trail with ${friend}: ${state.shared[friend]} steps` : `Your trail: ${state.steps} steps`;
-  };
+  const paintLine = () => { withLine.textContent = friend ? `Your trail with ${friend}: ${state.shared[friend]} steps` : `Your trail: ${state.steps} steps`; };
   const adjust = (by) => {
     const next = Math.max(0, Math.min(150, steps + by)), diff = next - steps;
     steps = next;
     state.steps += diff;
     if (friend) state.shared[friend] += diff;
     lastSession().steps += diff;
+    state.mine = asDone(set.moves, steps);
     save();
-    paint();
+    count.dataset.fixed = "1";
+    count.textContent = `+${steps}`;
+    paintLine();
   };
-  paint();
+  paintLine();
 
   const unlocked = UNLOCKS.find(([, m]) => m.unlock > before && m.unlock <= state.steps);
+
+  // "How was that?" changes the length of your next set, up or down.
+  const base = state.effort;
+  const answer = (button, word, change) => {
+    state.lastEffort = word;
+    state.effort = Math.max(-5, Math.min(10, base + change));
+    save();
+    for (const b of button.parentNode.children) b.classList.toggle("on", b === button);
+    toast(change < 0 ? "Next one will be shorter" : change > 0 ? "Next one will be a bit longer" : "Keeping it the same");
+  };
+  const effort = [["Easy", "easy", 5], ["Just right", "ok", 0], ["Too hard", "hard", -5]].map(([label, word, change]) =>
+    h("button", { class: "chip pick", onclick: (e) => answer(e.currentTarget, word, change) }, label));
 
   let hardest = set.moves.length - 1;
   const picks = set.moves.map((m, i) => h("button", { class: "chip pick" + (i === hardest ? " on" : ""), onclick: () => {
@@ -320,35 +360,33 @@ function showResult(set, result, out) {
     state.name = name.value.trim();
     save();
     if (!state.name) { name.focus(); return toast("Add a name so your friend knows it’s you"); }
-    // Ghost steps are what you actually did, so your friend races your real effort.
-    let left = steps;
-    const moves = set.moves.map((m, i) => {
-      const done = i === set.moves.length - 1 ? left : Math.min(left, stepsFor(m[0], m[1]));
-      left -= done;
-      return [m[0], m[1], done];
-    });
-    sendSet({ from: state.name, moves, hard: [hardest, note.value.trim() || "This part got me. Stay with it."],
+    sendSet({ from: state.name, moves: asDone(set.moves, steps), hard: [hardest, note.value.trim() || "This part got me. Stay with it."],
       t: friend ? state.shared[friend] : steps }, "I did mine. Saved you a spot: 60 seconds, no signup.");
   };
 
-  fill(screen, 
-    h("header", { class: "top" }, h("span", { class: "brand" }, "Ghost Set")),
+  fill(screen,
     h("h1", {}, headline),
-    h("section", { class: "card hero center" },
-      count, h("p", { class: "muted small" }, "steps. Not quite right? Fix the count."),
+    h("div", { class: "center counter" }, count,
       h("div", { class: "row center" },
-        h("button", { class: "round", onclick: () => adjust(-1), "aria-label": "One step fewer" }, "−"),
-        h("button", { class: "round", onclick: () => adjust(1), "aria-label": "One step more" }, "+")),
-      withLine,
-      bonusLines(out),
-      unlocked && h("p", { class: "unlock" }, `New move unlocked: ${unlocked[1].name}`)),
+        h("button", { class: "round small-round", onclick: () => adjust(-1), "aria-label": "One step fewer" }, "−"),
+        h("span", { class: "muted small" }, "steps. Fix the count if it’s off."),
+        h("button", { class: "round small-round", onclick: () => adjust(1), "aria-label": "One step more" }, "+")),
+      withLine),
+    bonusLines(out),
+    unlocked && h("p", { class: "unlock" }, `New move unlocked: ${unlocked[1].name}`),
+    weekStrip(),
+    h("div", { class: "effort" }, h("strong", {}, "How was that?"), h("div", { class: "chips" }, effort)),
     h("section", { class: "card" },
-      h("strong", {}, "Leave your friend a note"),
-      h("p", { class: "muted small" }, "They will see it at the part you found hardest."),
+      h("h2", {}, "Leave your friend a note"),
+      h("p", { class: "muted small" }, "They see it at the part you found hardest."),
       h("div", { class: "chips" }, picks), note, name),
     h("button", { class: "btn-main", onclick: send }, "Send to a friend"),
-    h("button", { class: "btn-second", onclick: () => shareStory(`+${steps}`, friend ? `Moved with ${friend}` : "I showed up", `${state.days} days showed up · ${state.steps} steps`) }, "Share to your story"),
-    h("button", { class: "btn-second", onclick: () => { linked = null; show("today"); } }, "Done"));
+    h("div", { class: "pair" },
+      h("button", { class: "btn-second", onclick: () => shareStory(`+${steps}`, friend ? `Moved with ${friend}` : "I showed up", `${state.days} days showed up, ${state.steps} steps`) }, "Share story"),
+      h("button", { class: "btn-second", onclick: () => { linked = null; show("today"); } }, "Done")));
+  countUp(count, steps, "+");
+  screen.querySelector(".pips .now")?.classList.add("pop");
+  if (out.goalHit || out.checkpoint || unlocked) confetti();
 }
 
 /* ---------- Send ---------- */
@@ -368,58 +406,52 @@ function copy(text) {
 }
 
 function showPreview(set) {
-  fill(screen, 
+  fill(screen,
     h("p", { class: "banner" }, "Preview: this is what your friend opens"),
-    h("h1", {}, `${set.from} saved you a spot.`),
-    h("p", { class: "muted" }, "No signup. About a minute."),
-    h("section", { class: "card hero" }, chips(set.moves),
-      set.hard?.[1] && h("p", { class: "small lime" }, "⚑ A note is waiting at the hard part")),
+    h("div", {}, h("h1", {}, `${set.from} saved you a spot.`), h("p", { class: "muted" }, "Move beside their ghost. No signup.")),
+    ghostScene(set.from),
+    chips(set.moves),
+    set.hard?.[1] && h("p", { class: "small lime" }, `${set.from} left a note at the hard part.`),
     h("button", { class: "btn-main", onclick: () => start({ ...set, self: true }) }, "Race this ghost"),
-    h("button", { class: "btn-second", onclick: () => show("today") }, "Back to my app"));
+    h("button", { class: "text-btn", onclick: () => show("today") }, "Back to my app"));
 }
 
 /* ---------- Trail ---------- */
-function weekLine() {
-  const sum = (from, to) => state.sessions.filter((s) => {
-    const age = daysBetween(s.d, today());
-    return age >= from && age < to;
-  }).reduce((n, s) => n + s.steps, 0);
-  const now = sum(0, 7), before = sum(7, 14);
-  if (!now) return null;
-  const gain = before && now > before ? ` ${Math.round((100 * (now - before)) / before)}% more than the week before.` : "";
-  return h("p", { class: "lime small" }, `${now} steps in the last 7 days.${gain}`);
-}
-
 function showTrail() {
   const marks = [
     { at: 0, label: "Start" },
     ...UNLOCKS.map(([, m]) => ({ at: m.unlock, label: `${m.name} unlocks` })),
-    ...state.flags.map((f) => ({ at: f.at, label: `⚑ ${f.from}: “${f.note}”`, flag: true })),
+    ...state.flags.map((f) => ({ at: f.at, label: `${f.from}: “${f.note}”`, flag: true })),
   ].sort((a, b) => b.at - a.at);
   const hereIndex = marks.findIndex((m) => m.at <= state.steps);
   const friends = Object.entries(state.shared).filter(([, n]) => n > 0);
-  fill(screen, 
+  const f = flame();
+  const habitDay = state.sessions.length ? daysBetween(state.sessions[0].d, today()) + 1 : 0;
+  const total = h("strong", { class: "huge" });
+
+  fill(screen,
     h("header", { class: "top" }, h("span", { class: "brand" }, "Your trail")),
-    h("div", {}, h("strong", { class: "big" }, state.steps), h("p", { class: "muted" }, "steps. None of them ever go backwards."), weekLine()),
+    h("div", {}, total, h("p", { class: "muted" }, "steps. None of them ever go backwards.")),
+    weekStrip(),
     h("section", { class: "card" },
-      h("strong", {}, `🔥 ${flameShown()} day flame`),
-      h("p", { class: "muted small" }, `Best ${state.bestFlame} · ${passesLeft()} of ${PASSES} rest passes left this month. A missed day uses a pass by itself.`)),
+      h("h2", {}, weeksText(f.weeks)),
+      h("p", { class: "muted small" }, `Weeks in a row you reached your own goal. Best: ${f.best}.`),
+      h("p", { class: "muted small" }, f.passUsed ? "This month’s rest week is used." : "One rest week a month covers itself, for exams or a cold."),
+      habitDay > 0 && h("div", { class: "habit" },
+        h("p", { class: "small" }, habitDay <= 66 ? `Day ${habitDay} of about 66, roughly what a new habit takes.` : `Day ${habitDay}. This is a habit now.`),
+        h("div", { class: "meter" }, h("b", { style: `width:${Math.min(100, (100 * habitDay) / 66)}%` })))),
     weekChart(),
     friendsBoard(),
     badgeShelf(),
     h("ol", { class: "path" }, marks.map(({ at, label, flag }, i) =>
-      h("li", { class: (state.steps >= at ? "reached" : "") + (flag ? " note" : "") },
-        h("strong", {}, label), h("span", { class: "muted small" }, `${at} steps`),
-        i === hereIndex && h("span", { class: "pill static" }, "You are here")))),
-    h("section", { class: "card" }, h("strong", {}, "With friends"),
-      friends.length
-        ? friends.map(([n, s]) => h("div", { class: "row between" }, h("span", {}, n), h("span", { class: "lime" }, `${s} steps`)))
-        : h("p", { class: "muted small" }, "Do a set beside a friend and your shared steps show here.")),
-    state.sessions.length > 0 && h("section", { class: "card" }, h("strong", {}, "Days you showed up"),
-      state.sessions.slice(-5).reverse().map((s) => h("div", { class: "row between" },
-        h("span", { class: "muted" }, s.d === today() ? "Today" : s.d), h("span", {}, `+${s.steps}`)))),
+      h("li", { class: [state.steps >= at && "reached", flag && "note", i === hereIndex && "here"].filter(Boolean).join(" ") },
+        h("strong", {}, label), h("span", { class: "muted small" }, i === hereIndex ? `${at} steps. You are here.` : `${at} steps`)))),
+    friends.length > 0 && h("section", { class: "card" }, h("h2", {}, "Steps together"),
+      friends.map(([n, s]) => h("div", { class: "row between" }, h("span", {}, n), h("strong", { class: "lime" }, s)))),
+    h("button", { class: "btn-second", onclick: addReminder }, "Add reminders to my calendar"),
     state.steps > 0 && h("button", { class: "btn-second", onclick: () => shareStory(String(state.steps), "steps and counting", `${state.days} days showed up`) }, "Share to your story"),
     state.steps > 0 && h("button", { class: "text-btn", onclick: () => copy(restoreLink()) }, "Using another browser? Copy your restore link"));
+  countUp(total, state.steps);
 }
 
 /* ---------- Coach ---------- */
@@ -431,7 +463,7 @@ async function askCoach(text) {
   const last = lastSession();
   const body = { text, history: {
     steps: state.steps, sessions: state.sessions.length, days_away: daysAway(),
-    last_seconds: last?.secs || 0,
+    last_seconds: last?.secs || 0, last_effort: state.lastEffort,
   } };
   try {
     const res = await fetch("api/coach", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -449,21 +481,21 @@ function showCoach() {
   const box = h("textarea", { rows: 3, maxlength: 300, "aria-label": "Tell the coach about today",
     placeholder: "e.g. five minutes, hostel room, never done a push-up" });
   const out = h("div", {});
-  const button = h("button", { class: "btn-main" }, "Build my set");
+  const button = h("button", { class: "btn-main", id: "build" }, "Build my set");
   button.addEventListener("click", async () => {
     if (!box.value.trim()) { box.focus(); return toast("Tell me a little first"); }
     button.disabled = true;
     button.textContent = "Building…";
+    fill(out, h("div", { class: "card thinking", role: "status" }, h("i"), h("i"), h("i"), "Coach is working"));
     coachPlan = await askCoach(box.value.trim());
     button.disabled = false;
     button.textContent = "Build my set";
     renderPlan(out);
     out.scrollIntoView({ behavior: "smooth" });
   });
-  fill(screen, 
+  fill(screen,
     h("header", { class: "top" }, h("span", { class: "brand" }, "Coach")),
-    h("h1", {}, "Make it fit you."),
-    h("p", { class: "muted" }, "Say it in your own words."),
+    h("div", {}, h("h1", {}, "Make it fit you."), h("p", { class: "muted" }, "Say it in your own words.")),
     box,
     h("div", { class: "chips" }, ["Exhausted from exams", "My knees feel stiff", "First time, feeling awkward"]
       .map((t) => h("button", { class: "chip pick", onclick: () => { box.value = t; } }, t))),
@@ -475,29 +507,37 @@ function showCoach() {
 
 function renderPlan(out) {
   const p = coachPlan;
-  if (p.stop) return fill(out, h("section", { class: "card warn" }, h("strong", {}, "Let’s pause here"), h("p", {}, p.message)));
+  // One lime button per screen: once there is a set, starting it is the main action.
+  const build = screen.querySelector("#build");
+  if (build) build.className = p.stop ? "btn-main" : "btn-second";
+  if (p.stop) return fill(out, h("section", { class: "card warn plan" }, h("h2", {}, "Let’s pause here"), h("p", {}, p.message)));
   const moves = (p.moves || []).filter((m) => Object.hasOwn(MOVES, m.id)).map((m) => [m.id, num(m.sec, 5, 60)]);
   if (!moves.length) return fill(out, h("p", { class: "muted" }, "Could not build a set. Try again."));
   const label = p.source === "gemini" ? "Built by the AI coach" : "Built by the built-in rules";
-  fill(out, h("section", { class: "card hero" },
+  fill(out, h("section", { class: "card plan" },
     h("small", { class: "lime" }, label),
-    h("p", {}, p.why || ""),
+    h("h2", {}, p.why || ""),
     chips(moves),
-    h("ul", { class: "trace" }, (p.trace || []).map((t) => h("li", {}, String(t)))),
-    h("button", { class: "btn-main", onclick: () => start({ from: null, moves, hard: null }) }, "Start this set")));
+    h("ul", { class: "trace" }, (p.trace || []).map((t, i) => h("li", { style: `--n:${i}` }, String(t)))),
+    h("button", { class: "btn-main", onclick: () => start({ from: null, moves, hard: null, fixed: true }) }, "Start this set"),
+    state.profile && h("button", { class: "btn-second", onclick: addReminder }, `Remind me ${goal()} days a week at ${state.profile.when}`)));
 }
 
 /* ---------- sheet and boot ---------- */
 function openSheet(...content) {
-  sheet.scrollTop = 0;
   fill(sheet, h("div", { class: "sheet-back", onclick: closeSheet }),
-    h("div", { class: "sheet-body", role: "dialog", "aria-modal": "true" }, content,
+    h("div", { class: "sheet-body", role: "dialog", "aria-modal": "true", tabindex: "-1" }, content,
       h("button", { class: "text-btn", onclick: closeSheet }, "Close")));
   sheet.hidden = false;
+  sheet.querySelector(".sheet-body").focus();
 }
 function closeSheet() { sheet.hidden = true; }
 
-for (const b of nav.children) b.addEventListener("click", () => show(b.dataset.tab));
-function boot() { linked = readLink(); show("today"); }
+for (const b of nav.querySelectorAll("button")) {
+  b.prepend(icon(b.dataset.tab));
+  b.addEventListener("click", () => show(b.dataset.tab));
+}
+function boot() { linked = readLink(); current = null; show("today"); }
 window.addEventListener("hashchange", boot);
+window.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
 boot();
