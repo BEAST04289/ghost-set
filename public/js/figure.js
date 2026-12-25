@@ -30,13 +30,27 @@ function svgEl(tag, attrs = {}) {
   return el;
 }
 
+// Looks you earn. Drawn around the head, which sits at 0,0 with a radius of 9.
+const LOOKS = {
+  headband: { name: "Headband", how: "50 steps", line: "M-9-3H9M-9-3l-8 3M-9-3l-6 8" },
+  cap: { name: "Cap", how: "3 days showed up", fill: "M-11-3a11 11 0 0 1 22 0h8v3H-11z" },
+  shades: { name: "Shades", how: "Win a challenge", line: "M-9-2H1", fill: "M0-4H11V-1a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4z" },
+  cape: { name: "Cape", how: "Reach a week goal", cape: true },
+  crown: { name: "Crown", how: "500 steps", fill: "M-10-7l-2-13 7 5 5-8 5 8 7-5-2 13z" },
+};
+
 // Returns an object that can redraw the figure: fig.draw(moveId, t) with t from 0 to 1.
-function makeFigure(cls) {
+function makeFigure(cls, look = "") {
   const g = svgEl("g", { class: `fig ${cls}` });
   const prop = svgEl("path", { class: "prop" });
   const body = svgEl("path", { class: "limbs" });
   const head = svgEl("circle", { r: 9, class: "head" });
-  g.append(prop, body, head);
+  const wear = LOOKS[look];
+  const cape = wear?.cape && svgEl("path", { class: "look solid cape" });
+  const hat = wear && !wear.cape && svgEl("g");
+  if (hat && wear.line) hat.append(svgEl("path", { class: "look", d: wear.line }));
+  if (hat && wear.fill) hat.append(svgEl("path", { class: "look solid", d: wear.fill }));
+  g.append(...[prop, cape, body, head, hat].filter(Boolean));
   const PROPS = {
     wallpush: "M86 8V112", wallsit: "M26 8V112",
     sitstand: "M24 50V110 M24 86H48 V110",
@@ -51,6 +65,9 @@ function makeFigure(cls) {
       head.setAttribute("cx", p[0][0]);
       head.setAttribute("cy", p[0][1]);
       prop.setAttribute("d", PROPS[move] || "");
+      const [[hx, hy], [sx, sy], [px, py]] = p;
+      if (hat) hat.setAttribute("transform", `translate(${hx} ${hy}) rotate(${(Math.atan2(hx - sx, sy - hy) * 180) / Math.PI})`);
+      if (cape) cape.setAttribute("d", `M${sx} ${sy - 2}L${px - 22} ${py + 6 + t * 4}L${px - 5} ${py + 10}Z`);
     },
   };
 }

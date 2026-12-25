@@ -21,6 +21,8 @@ const fill = (el, ...kids) => el.replaceChildren(...nodes(kids));
 const ICONS = {
   today: "M4 11l8-7 8 7M6 10v10h4v-6h4v6h4V10",
   trail: "M7 20h8a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h8M7 20h.01M17 6h.01",
+  play: "M7 4.5v15l12-7.5z",
+  shirt: "M8 4l4 2 4-2 5 4-3 4-1.5-1V20h-9v-9L6 12 3 8z",
   coach: "M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z",
   flame: "M12 3c.6 4.2 6 6 6 11.5a6 6 0 0 1-12 0c0-2.6 1.4-4.2 2.6-5.6.2 1.6 1 2.3 1.9 2.7C10 8.4 11 5.6 12 3z",
   bolt: "M13 3L5 14h6l-1 7 9-12h-6z",
@@ -66,6 +68,7 @@ function countUp(el, to, prefix = "") {
 
 // A short burst, kept for real moments: a win, a goal week, an unlock.
 function confetti() {
+  [660, 880, 1175].forEach((f, i) => setTimeout(() => tick(f), i * 110));
   if (calm()) return;
   buzz([20, 40, 20]);
   const rand = (a, b) => (a + Math.random() * (b - a)).toFixed(2);
@@ -76,9 +79,9 @@ function confetti() {
 }
 
 /* ---------- the walking scene: you and a friend's ghost, moving forward together ---------- */
-function ghostScene(friend, moveId = "march") {
+function ghostScene(friend, moveId = "march", look = "") {
   const svg = svgEl("svg", { viewBox: "0 0 240 132", class: "scene", "aria-hidden": "true" });
-  const ghost = makeFigure("ghost"), me = makeFigure("me");
+  const ghost = makeFigure("ghost", look), me = makeFigure("me", state.outfit);
   ghost.el.setAttribute("transform", "translate(20 4)");
   me.el.setAttribute("transform", "translate(120 4)");
   const dashes = svgEl("path", { class: "ticks", d: Array.from({ length: 13 }, (_, k) => `M${k * 24} 124h10`).join(" ") });

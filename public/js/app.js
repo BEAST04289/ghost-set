@@ -5,9 +5,10 @@ const sheet = document.getElementById("sheet");
 let linked = null;      // friend's set from the link that opened the app
 let coachPlan = null;   // last reply from the coach
 let current = null;     // the screen being shown
+let trailTab = "Path";
+let countedSteps = -1;
 
 const UNLOCKS = Object.entries(MOVES).filter(([, m]) => m.unlock).sort((a, b) => a[1].unlock - b[1].unlock);
-const nextUnlock = (steps) => UNLOCKS.find(([, m]) => m.unlock > steps);
 
 function toast(text) {
   const el = document.getElementById("toast");
@@ -59,7 +60,18 @@ const forPlayer = (set) => ({
   friend: set.self ? null : set.from || null,
   demo: !!set.demo,
   hard: set.hard || null,
+  outfit: set.outfit || "",
+  // What the relay had gathered when it reached you.
+  relay: set.demo || set.self || !set.from ? null
+    : set.relay || { legs: 1, steps: set.moves.reduce((n, m) => n + (m[2] || 0), 0), names: [set.from] },
 });
+function relayStrip(relay, mine = 0) {
+  if (!relay || (!mine && relay.legs < 2)) return null;
+  return h("div", { class: "relay" },
+    h("div", { class: "relay-names", "aria-hidden": "true" }, relay.names.map((n) => h("i", {}, n.slice(0, 1).toUpperCase())), h("i", { class: "on" }, "You")),
+    h("p", { class: "small" }, mine ? `Relay passed on: ${relay.legs + 1} legs, ${relay.steps + mine} steps.`
+      : `Relay: ${relay.names.join(", ")}. Leg ${relay.legs + 1} is yours, ${relay.steps} steps so far.`));
+}
 // A coming-back set is shorter: the first three moves, keeping the friend's note.
 const shorter = (set) => ({ ...set, moves: set.moves.slice(0, 3),
   hard: set.hard && set.hard[0] < 3 ? set.hard : set.hard ? [2, set.hard[1]] : null });
@@ -111,12 +123,12 @@ function addSteps(steps, friend, secs, duel = false) {
   state.movedOn = null;
   const goalHit = daysBefore < goal() && weekDays() >= goal();
   const revived = duel && flame().weeks > flameBefore + (goalHit ? 1 : 0);
-  return { bonus, checkpoint, before, goalHit, revived };
+  return { bonus, checkpoint, before, goalHit, revived, look: earnLooks() };
 }
 
-function record(set, result) {
+function record(set, result, revives = false) {
   if (result.steps === 0) { toast("No steps yet. Come back whenever you like."); return show("today"); }
-  const out = addSteps(result.steps, set.friend, result.seconds);
+  const out = addSteps(result.steps, set.friend, result.seconds, revives);
   state.mine = asDone(set.moves, result.steps);
   // Their link is now answered, and their note is pinned to your trail.
   state.inbox.forEach((s) => { if (s.from === set.friend) s.done = true; });
@@ -131,6 +143,12 @@ function record(set, result) {
 const bonusLines = (out) => [
   out.goalHit && h("p", { class: "unlock" }, `Week goal reached. ${weeksText(flame().weeks)}.`),
   out.revived && h("p", { class: "unlock" }, "Your flame is back."),
+  out.look && h("button", { class: "unlock look-won", onclick: (e) => {
+    state.outfit = out.look;
+    save();
+    e.currentTarget.disabled = true;
+    toast(`${LOOKS[out.look].name} on. Friends will see it.`);
+  } }, lookPicture(out.look), h("span", { class: "grow" }, `You earned the ${LOOKS[out.look].name.toLowerCase()}`), "Wear it"),
   out.checkpoint > 0 && h("p", { class: "unlock" }, `${state.days} days you showed up. +${out.checkpoint}`),
   out.bonus > 0 && h("p", { class: "lime" }, `+${out.bonus} for coming back`),
 ];
@@ -140,7 +158,7 @@ function startDuel(them) {
   closeSheet();
   nav.hidden = true;
   current = null;
-  runSet(screen, { duel: true, moves: [[them.move, DUEL_SECONDS, them.count]], ghost: them.from, hard: null },
+  runSet(screen, { duel: true, moves: [[them.move, DUEL_SECONDS, them.count]], ghost: them.from, outfit: them.outfit, hard: null },
     () => show(showCount, them), () => show("today"));
 }
 
@@ -191,7 +209,8 @@ function showVerdict(them, me, verdict, prize, out) {
     state.name = name.value.trim();
     save();
     if (!state.name) { name.focus(); return toast("Add a name so your friend knows it’s you"); }
-    const url = duelUrl({ from: state.name, move: them.move, count: me.count, usual: me.usual, t: state.shared[them.from] });
+    const url = duelUrl({ from: state.name, move: them.move, count: me.count, usual: me.usual,
+      t: them.demo ? me.count : state.shared[them.from], pair: them.demo ? undefined : them.from });
     openSend(url, `I did ${me.count} in ${DUEL_SECONDS}s. Beat that?`);
   };
   fill(screen,
@@ -257,24 +276,25 @@ function showToday() {
        h("button", { class: "text-btn", onclick: openRescue }, "Not today")];
 
   const challenge = todaysChallenge();
-  const next = nextUnlock(state.steps);
 
   fill(screen, head,
     h("div", {}, h("h1", {}, headline), h("p", { class: "muted" }, sub)),
-    ghostScene(set.demo && who === set.from ? `${who} (demo)` : who, duel ? duel.move : "march"),
+    ghostScene(set.demo && who === set.from ? `${who} (demo)` : who, duel ? duel.move : "march", duel ? duel.outfit : set.outfit),
+    !duel && !doneToday && relayStrip(forPlayer(set).relay),
+    actions,
     !duel && !doneToday && h("div", { class: "set-line" },
       h("p", {}, `${lengthOf(moves)}: ${moves.map(([id]) => MOVES[id].name.toLowerCase()).join(", ")}.`),
       set.hard?.[1] && h("p", { class: "lime" }, `${who} left a note at the hard part.`),
       state.shared[who] > 0 && h("p", { class: "muted" }, `Your trail together: ${state.shared[who]} steps.`),
       state.effort < 0 && h("p", { class: "muted" }, "Shorter today, because you said it was too hard."),
       state.effort > 0 && h("p", { class: "muted" }, "A little longer, because it felt easy.")),
-    actions,
     weekStrip(),
     h("div", { class: "list" },
       !state.profile && row("tune", "Fit it to you", "4 taps, then the coach builds your set", () => openStart()),
+      sessionsIn(lastWeek()).length > 0 && state.weekSeen !== lastWeek() && row("play", "Your week is ready", "Tap through it, then share it", () => show(showWeek, lastWeek())),
       !duel && row("bolt", `Challenge: ${challenge.title.toLowerCase()}`, `Riya (demo) did ${challenge.riya} in ${DUEL_SECONDS}s. Beat her?`, () => startDuel(riyaDuel())),
+      row("play", "Red light, green light", "40 seconds. March on lime, freeze on dark", startGame),
       habitRow(),
-      next && row("lock", `${next[1].unlock - state.steps} steps to ${next[1].name.toLowerCase()}`, "A new move opens on your trail", () => show("trail")),
       row("people", "Invite a friend", "They get your set, no signup", invite)),
     h("button", { class: "text-btn", onclick: () => { state.away = true; state.movedOn = null; save(); current = null; show("today"); toast("Pretending 3 days passed"); } },
       "Demo: skip 3 days"));
@@ -361,7 +381,10 @@ function showResult(set, result, out) {
     save();
     if (!state.name) { name.focus(); return toast("Add a name so your friend knows it’s you"); }
     sendSet({ from: state.name, moves: asDone(set.moves, steps), hard: [hardest, note.value.trim() || "This part got me. Stay with it."],
-      t: friend ? state.shared[friend] : steps }, "I did mine. Saved you a spot: 60 seconds, no signup.");
+      relay: set.relay
+        ? { legs: set.relay.legs + 1, steps: set.relay.steps + steps, names: [...set.relay.names, state.name].slice(-4) }
+        : { legs: 1, steps, names: [state.name] },
+      t: friend && !set.demo ? state.shared[friend] : steps, pair: friend && !set.demo ? friend : undefined }, "I did mine. Saved you a spot: 60 seconds, no signup.");
   };
 
   fill(screen,
@@ -374,6 +397,7 @@ function showResult(set, result, out) {
       withLine),
     bonusLines(out),
     unlocked && h("p", { class: "unlock" }, `New move unlocked: ${unlocked[1].name}`),
+    relayStrip(set.relay, steps),
     weekStrip(),
     h("div", { class: "effort" }, h("strong", {}, "How was that?"), h("div", { class: "chips" }, effort)),
     h("section", { class: "card" },
@@ -386,7 +410,7 @@ function showResult(set, result, out) {
       h("button", { class: "btn-second", onclick: () => { linked = null; show("today"); } }, "Done")));
   countUp(count, steps, "+");
   screen.querySelector(".pips .now")?.classList.add("pop");
-  if (out.goalHit || out.checkpoint || unlocked) confetti();
+  if (out.goalHit || out.checkpoint || out.look || out.revived || unlocked) confetti();
 }
 
 /* ---------- Send ---------- */
@@ -409,7 +433,7 @@ function showPreview(set) {
   fill(screen,
     h("p", { class: "banner" }, "Preview: this is what your friend opens"),
     h("div", {}, h("h1", {}, `${set.from} saved you a spot.`), h("p", { class: "muted" }, "Move beside their ghost. No signup.")),
-    ghostScene(set.from),
+    ghostScene(set.from, "march", state.outfit),
     chips(set.moves),
     set.hard?.[1] && h("p", { class: "small lime" }, `${set.from} left a note at the hard part.`),
     h("button", { class: "btn-main", onclick: () => start({ ...set, self: true }) }, "Race this ghost"),
@@ -429,29 +453,48 @@ function showTrail() {
   const habitDay = state.sessions.length ? daysBetween(state.sessions[0].d, today()) + 1 : 0;
   const total = h("strong", { class: "huge" });
 
+  const tabs = h("div", { class: "tabs", role: "tablist" }, ["Path", "Friends", "Rewards"].map((name) =>
+    h("button", { role: "tab", "aria-selected": String(name === trailTab), class: name === trailTab ? "on" : "",
+      onclick: () => { trailTab = name; show("trail"); } }, name)));
+
+  const panes = {
+    Path: () => [
+      weekStrip(),
+      state.sessions.length > 0 && h("button", { class: "btn-second", onclick: () => show(showWeek, weekStart(today())) }, "Play my week so far"),
+      h("ol", { class: "path" }, marks.map(({ at, label, flag }, i) =>
+        h("li", { class: [state.steps >= at && "reached", flag && "note", i === hereIndex && "here"].filter(Boolean).join(" ") },
+          h("strong", {}, label), h("span", { class: "muted small" }, i === hereIndex ? `${at} steps. You are here.` : `${at} steps`)))),
+      h("section", { class: "card" },
+        h("h2", {}, weeksText(f.weeks)),
+        h("p", { class: "muted small" }, `Weeks in a row you reached your own goal. Best: ${f.best}.`),
+        h("p", { class: "muted small" }, f.passUsed ? "This month’s rest week is used." : "One rest week a month covers itself, for exams or a cold."),
+        habitDay > 0 && h("div", { class: "habit" },
+          h("p", { class: "small" }, habitDay <= 66 ? `Day ${habitDay} of about 66, roughly what a new habit takes.` : `Day ${habitDay}. This is a habit now.`),
+          h("div", { class: "meter" }, h("b", { style: `width:${Math.min(100, (100 * habitDay) / 66)}%` })))),
+      weekChart(),
+      h("button", { class: "btn-second", onclick: addReminder }, "Add reminders to my calendar"),
+      state.steps > 0 && h("button", { class: "text-btn", onclick: () => copy(restoreLink()) }, "Using another browser? Copy your restore link"),
+    ],
+    Friends: () => [
+      friendsBoard(),
+      friends.length > 0 && h("section", { class: "card" }, h("h2", {}, "Steps together"),
+        friends.map(([n, s]) => h("div", { class: "row between" }, h("span", {}, n), h("strong", { class: "lime" }, s)))),
+      h("button", { class: "btn-main", onclick: invite }, "Invite a friend"),
+    ],
+    Rewards: () => [
+      wardrobe(),
+      badgeShelf(),
+      state.steps > 0 && h("button", { class: "btn-second", onclick: () => shareStory(String(state.steps), "steps and counting", `${state.days} days showed up`) }, "Share to your story"),
+    ],
+  };
   fill(screen,
     h("header", { class: "top" }, h("span", { class: "brand" }, "Your trail")),
     h("div", {}, total, h("p", { class: "muted" }, "steps. None of them ever go backwards.")),
-    weekStrip(),
-    h("section", { class: "card" },
-      h("h2", {}, weeksText(f.weeks)),
-      h("p", { class: "muted small" }, `Weeks in a row you reached your own goal. Best: ${f.best}.`),
-      h("p", { class: "muted small" }, f.passUsed ? "This month’s rest week is used." : "One rest week a month covers itself, for exams or a cold."),
-      habitDay > 0 && h("div", { class: "habit" },
-        h("p", { class: "small" }, habitDay <= 66 ? `Day ${habitDay} of about 66, roughly what a new habit takes.` : `Day ${habitDay}. This is a habit now.`),
-        h("div", { class: "meter" }, h("b", { style: `width:${Math.min(100, (100 * habitDay) / 66)}%` })))),
-    weekChart(),
-    friendsBoard(),
-    badgeShelf(),
-    h("ol", { class: "path" }, marks.map(({ at, label, flag }, i) =>
-      h("li", { class: [state.steps >= at && "reached", flag && "note", i === hereIndex && "here"].filter(Boolean).join(" ") },
-        h("strong", {}, label), h("span", { class: "muted small" }, i === hereIndex ? `${at} steps. You are here.` : `${at} steps`)))),
-    friends.length > 0 && h("section", { class: "card" }, h("h2", {}, "Steps together"),
-      friends.map(([n, s]) => h("div", { class: "row between" }, h("span", {}, n), h("strong", { class: "lime" }, s)))),
-    h("button", { class: "btn-second", onclick: addReminder }, "Add reminders to my calendar"),
-    state.steps > 0 && h("button", { class: "btn-second", onclick: () => shareStory(String(state.steps), "steps and counting", `${state.days} days showed up`) }, "Share to your story"),
-    state.steps > 0 && h("button", { class: "text-btn", onclick: () => copy(restoreLink()) }, "Using another browser? Copy your restore link"));
-  countUp(total, state.steps);
+    tabs, panes[trailTab]());
+  // Count up only on arrival, not on every tab tap.
+  if (countedSteps === state.steps) total.textContent = state.steps;
+  else countUp(total, state.steps);
+  countedSteps = state.steps;
 }
 
 /* ---------- Coach ---------- */

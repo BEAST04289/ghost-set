@@ -53,7 +53,7 @@ function runSet(root, set, onDone, onQuit) {
   const bars = set.moves.map(() => h("i", {}, h("b")));
 
   const svg = svgEl("svg", { viewBox: "0 0 240 132", class: "stage", "aria-hidden": "true" });
-  const ghost = makeFigure("ghost"), me = makeFigure("me");
+  const ghost = makeFigure("ghost", set.outfit), me = makeFigure("me", state.outfit);
   ghost.el.setAttribute("transform", "translate(12 4)");
   me.el.setAttribute("transform", "translate(128 4)");
   const ground = svgEl("path", { d: "M0 118H240", class: "ground" });

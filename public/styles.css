@@ -87,6 +87,11 @@ input::placeholder, textarea::placeholder { color: #87918A; }
 .fig .prop { stroke: rgba(255, 255, 255, .18); stroke-width: 3; }
 .fig.me .limbs, .fig.me .head { stroke: var(--lime); }
 .fig.ghost .limbs, .fig.ghost .head { stroke: #4A524B; }
+.fig .look { stroke: var(--text); stroke-width: 4; }
+.fig .look.solid { fill: var(--text); stroke-width: 1.5; }
+.fig .cape { fill: rgba(244, 247, 242, .8); }
+.fig.ghost .look { stroke: #7D877F; }
+.fig.ghost .look.solid { fill: #7D877F; }
 .shadow { fill: rgba(183, 255, 0, .16); }
 .ground { stroke: rgba(255, 255, 255, .2); stroke-width: 1.5; }
 .ticks { stroke: rgba(183, 255, 0, .5); stroke-width: 2; stroke-linecap: round; }
@@ -170,7 +175,43 @@ input::placeholder, textarea::placeholder { color: #87918A; }
   to { transform: translate(calc(var(--x) * 210px), 420px) rotate(calc(var(--r) * 2)); opacity: 0; }
 }
 
+/* ---------- relay, game, your week ---------- */
+.relay { text-align: center; }
+.relay-names { display: flex; justify-content: center; margin-bottom: 6px; }
+.relay-names i { position: relative; min-width: 34px; height: 34px; padding: 0 9px; display: grid; place-items: center; border-radius: 99px; background: var(--card-b); border: 1px solid #4A524B; font-style: normal; font-size: 13px; font-weight: 800; }
+.relay-names i + i { margin-left: 18px; }
+.relay-names i + i::before { content: ""; position: absolute; right: 100%; top: 50%; width: 18px; height: 2px; margin-right: 1px; background: #4A524B; }
+.relay-names .on { background: var(--lime); color: var(--on-lime); border-color: var(--lime); }
+.game { margin: -18px -18px -116px; padding: 18px 18px 8px; min-height: calc(100% + 134px); transition: background .2s, color .2s; }
+.game-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.game-fig { width: 78%; max-height: 42vh; }
+.game-word { font-size: 64px; margin-top: 14px; }
+.game .icon-btn { min-width: 44px; padding-right: 14px; }
+.game.go { background: var(--lime); color: var(--on-lime); }
+.game.go .icon-btn, .game.go .btn-second { background: rgba(16, 24, 0, .1); border-color: rgba(16, 24, 0, .3); color: var(--on-lime); }
+.game.go .limbs, .game.go .head { stroke: var(--on-lime); }
+.game.go .look { stroke: #3B5700; }
+.game.go .look.solid { fill: #3B5700; }
+.slide { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; text-align: center; }
+.slide .huge { font-size: 132px; }
+.slide-in { animation: slide .3s var(--ease); }
+@keyframes slide { from { transform: translateX(28px); opacity: 0; } }
+
 /* ---------- trail ---------- */
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); }
+.tabs button { min-height: 46px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font-weight: 800; }
+.tabs .on { color: var(--text); border-color: var(--lime); }
+.looks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.looks button { display: flex; flex-direction: column; align-items: center; padding: 10px 4px; border-radius: 14px; border: 1px solid var(--line); background: rgba(0, 0, 0, .25); }
+.looks .on { border-color: var(--lime); }
+.looks svg { width: 62px; height: 72px; }
+.looks strong { font-size: 14px; }
+.looks .small { font-size: 12px; text-align: center; }
+.looks button:disabled { cursor: default; }
+.looks button:disabled svg { opacity: .35; }
+.look-won { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; text-align: left; }
+.look-won svg { width: 40px; height: 46px; }
+.look-won:disabled { opacity: .6; }
 .chart { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end; min-height: 112px; }
 .chart div { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .chart b { width: 100%; border-radius: 6px; background: rgba(255, 255, 255, .1); }
@@ -226,5 +267,14 @@ input::placeholder, textarea::placeholder { color: #87918A; }
 
 #toast { position: absolute; left: 24px; right: 24px; bottom: 100px; z-index: 9; padding: 13px; text-align: center; border-radius: 14px; background: var(--text); color: var(--bg); font-weight: 700; font-size: 14px; opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity .2s, transform .25s var(--ease); }
 #toast.show { opacity: 1; transform: none; }
+
+/* Short phones, or a browser bar taking space: keep the main button above the bottom bar. */
+@media (max-height: 720px) {
+  #screen { gap: 12px; }
+  h1 { font-size: 27px; }
+  .scene { max-height: 25vh; }
+  .btn-main { min-height: 52px; }
+  .slide .huge { font-size: 96px; }
+}
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

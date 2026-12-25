@@ -5,6 +5,7 @@ const blank = () => ({
   movedOn: null, away: false, bonusOn: null, muted: false,
   reps: {}, wins: 0, comebacks: 0, duel: null, duelSeen: "", board: {}, rivalry: {},
   profile: null, habitDay: "", effort: 0, lastEffort: "", mine: null,
+  outfit: "", looks: [], weekSeen: "",
 });
 
 let state = loadState();
@@ -45,6 +46,13 @@ function decode(text) {
 const num = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
 const str = (v, max) => String(v ?? "").slice(0, max).trim();
 
+const readLook = (v) => (Object.hasOwn(LOOKS, v) ? v : "");
+// A relay is a set passed on from friend to friend: [how many legs, steps so far, last names].
+function readRelay(c) {
+  if (!Array.isArray(c) || !Array.isArray(c[2])) return null;
+  return { legs: num(c[0], 1, 999), steps: num(c[1], 0, 100000), names: c[2].slice(-4).map((n) => str(n, 16)).filter(Boolean) };
+}
+
 // A link can be edited by anyone, so check every field before using it.
 function readSet(raw) {
   if (!raw || !Array.isArray(raw.m)) return null;
@@ -55,27 +63,32 @@ function readSet(raw) {
   const hard = Array.isArray(raw.h)
     ? [num(raw.h[0], 0, moves.length - 1), str(raw.h[1], 80)]
     : null;
-  return { from: str(raw.n, 16) || "A friend", moves, hard, t: num(raw.t, 0, 100000) };
+  return { from: str(raw.n, 16) || "A friend", moves, hard, t: num(raw.t, 0, 100000), outfit: readLook(raw.o), relay: readRelay(raw.c) };
 }
 
 const setKey = (s) => JSON.stringify([s.from, s.moves, s.hard]);
 const baseUrl = () => location.href.split("#")[0];
 const setLink = (set) =>
-  `${baseUrl()}#s=${encode({ v: 1, n: set.from, m: set.moves, h: set.hard, t: set.t, k: weekDays(), w: weekStart(today()) })}`;
+  `${baseUrl()}#s=${encode({ v: 1, n: set.from, m: set.moves, h: set.hard, t: set.t, p: set.pair, k: weekDays(), w: weekStart(today()),
+    o: state.outfit || undefined, c: set.relay ? [set.relay.legs, set.relay.steps, set.relay.names] : undefined })}`;
 // A challenge link: name, move, reps, your usual, shared steps and your days this week.
-const duelUrl = (d) => `${baseUrl()}#d=${encode({ v: 1, n: d.from, e: d.move, c: d.count, u: d.usual, t: d.t, k: weekDays(), w: weekStart(today()) })}`;
+const duelUrl = (d) => `${baseUrl()}#d=${encode({ v: 1, n: d.from, e: d.move, c: d.count, u: d.usual, t: d.t, p: d.pair, k: weekDays(), w: weekStart(today()), o: state.outfit || undefined })}`;
 function readDuel(raw) {
   if (!raw || !CHALLENGES.some((c) => c.move === raw.e)) return null;
-  return { from: str(raw.n, 16) || "A friend", move: raw.e, count: num(raw.c, 0, 200), usual: num(raw.u, 0, 200), t: num(raw.t, 0, 100000) };
+  return { from: str(raw.n, 16) || "A friend", move: raw.e, count: num(raw.c, 0, 200), usual: num(raw.u, 0, 200), t: num(raw.t, 0, 100000), outfit: readLook(raw.o) };
 }
 function remember(name, raw) {
-  if (raw.t) state.shared[name] = Math.max(state.shared[name] || 0, num(raw.t, 0, 100000));
+  // raw.t is the total for one pair of friends (raw.p is the other one). If the link was
+  // passed on to somebody new, they start from the steps in this set instead.
+  const ours = !raw.p || str(raw.p, 16).toLowerCase() === state.name.toLowerCase();
+  const inSet = Array.isArray(raw.m) ? raw.m.reduce((n, m) => n + num(m?.[2], 0, 60), 0) : num(raw.c, 0, 200);
+  state.shared[name] = Math.max(state.shared[name] || 0, ours ? num(raw.t, 0, 100000) : inSet);
   state.board = Object.fromEntries([...Object.entries(state.board).filter(([n]) => n !== name),
     [name, { k: num(raw.k, 0, 7), w: str(raw.w, 10) }]].slice(-5));
 }
 const restoreLink = () =>
   `${baseUrl()}#r=${encode({ name: state.name, steps: state.steps, days: state.days, shared: state.shared,
-    profile: state.profile, sessions: state.sessions.slice(-40) })}`;
+    profile: state.profile, wins: state.wins, looks: state.looks, outfit: state.outfit, sessions: state.sessions.slice(-40) })}`;
 
 function readProfile(p) {
   if (!p || typeof p !== "object") return null;
@@ -101,6 +114,9 @@ function readLink() {
           .filter((s) => /^\d{4}-\d\d-\d\d$/.test(s?.d) && daysBetween(s.d, today()) >= 0 && daysBetween(s.d, today()) < 400)
           .map((s) => ({ d: s.d, steps: num(s.steps, 0, 500), with: str(s.with, 16), ...(s.duel && { duel: true }) }));
         state.profile = readProfile(raw.profile);
+        state.wins = num(raw.wins, 0, 10000);
+        state.looks = (Array.isArray(raw.looks) ? raw.looks : []).filter(readLook);
+        state.outfit = state.looks.includes(raw.outfit) ? raw.outfit : "";
         save();
       }
       return null;

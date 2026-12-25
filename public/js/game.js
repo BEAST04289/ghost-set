@@ -16,7 +16,7 @@ const goal = () => state.profile?.goal || 3;
 /* ---------- flame: a weekly streak that forgives ---------- */
 // Weeks in a row you reached your own goal. It is worked out from your history each time,
 // so there is no counter to get out of step. One missed week a month is covered by a rest
-// pass, and a friend challenge in the week after a break brings the flame back.
+// pass, and a friend challenge or the game in the week after a break brings the flame back.
 function flame() {
   const now = weekStart(today());
   let week = state.sessions.length ? weekStart(state.sessions[0].d) : now;
@@ -53,7 +53,7 @@ function weekStrip() {
       const day = addDays(start, i);
       return h("i", { class: [done.has(day) && "on", day === today() && "now"].filter(Boolean).join(" ") }, letter);
     })),
-    f.revivable > 0 && h("span", { class: "small lime" }, `A friend challenge brings back your ${weeksText(f.revivable)}.`));
+    f.revivable > 0 && h("span", { class: "small lime" }, `A friend challenge or the freeze game brings back your ${weeksText(f.revivable)}.`));
 }
 
 /* ---------- daily challenge ---------- */
@@ -71,7 +71,7 @@ function todaysChallenge() {
 }
 const riyaDuel = () => {
   const c = todaysChallenge();
-  return { from: "Riya", demo: true, move: c.move, count: c.riya, usual: 0 };
+  return { from: "Riya", demo: true, outfit: "headband", move: c.move, count: c.riya, usual: 0 };
 };
 // Your "usual" is the average of your last three tries.
 const usualOf = (move) => {
@@ -141,6 +141,40 @@ function badgeShelf() {
       h("span", { class: won[i] ? "on" : "" }, icon(won[i] ? "check" : "lock"), name))));
 }
 
+/* ---------- looks: rewards your friends can see on your ghost ---------- */
+const EARNED = {
+  headband: () => state.steps >= 50,
+  cap: () => state.days >= 3,
+  shades: () => state.wins > 0,
+  cape: () => flame().best > 0,
+  crown: () => state.steps >= 500,
+};
+// Adds anything newly earned and returns the first one, so the result screen can offer it.
+function earnLooks() {
+  const fresh = Object.keys(LOOKS).filter((id) => EARNED[id]() && !state.looks.includes(id));
+  state.looks.push(...fresh);
+  return fresh[0];
+}
+function lookPicture(id) {
+  const svg = svgEl("svg", { viewBox: "18 -2 64 74", "aria-hidden": "true" });
+  const fig = makeFigure("me", id);
+  fig.draw("march", 1);
+  svg.append(fig.el);
+  return svg;
+}
+function wardrobe() {
+  const pick = (id) => { state.outfit = id; save(); buzz(12); show("trail"); };
+  return h("section", { class: "card" },
+    h("h2", {}, "Your look"),
+    h("p", { class: "muted small" }, "Friends see it on your ghost."),
+    h("div", { class: "looks" }, ["", ...Object.keys(LOOKS)].map((id) => {
+      const open = !id || state.looks.includes(id);
+      return h("button", { class: state.outfit === id ? "on" : "", disabled: !open, "aria-pressed": String(state.outfit === id), onclick: () => pick(id) },
+        lookPicture(id), h("strong", {}, id ? LOOKS[id].name : "Plain"),
+        h("span", { class: "muted small" }, state.outfit === id ? "Wearing" : open ? "Tap to wear" : LOOKS[id].how));
+    })));
+}
+
 /* ---------- story card ---------- */
 function storyCard(big, title, sub) {
   const c = document.createElement("canvas");
@@ -157,7 +191,7 @@ function storyCard(big, title, sub) {
   g.lineCap = g.lineJoin = "round";
 
   // A friend's ghost and you, side by side.
-  const figure = (pose, left, color) => {
+  const figure = (pose, left, color, look) => {
     const p = pose.map(([x, y]) => [left + x * 5.4, 260 + y * 5.4]);
     g.strokeStyle = color;
     g.lineWidth = 32;
@@ -169,9 +203,20 @@ function storyCard(big, title, sub) {
     g.beginPath();
     g.arc(p[0][0], p[0][1], 46, 0, Math.PI * 2);
     g.stroke();
+    const wear = LOOKS[look];
+    if (!wear) return;
+    g.save();
+    g.translate(...p[0]);
+    g.scale(5.4, 5.4);
+    g.strokeStyle = g.fillStyle = "#F4F7F2";
+    g.lineWidth = 4;
+    if (wear.cape) g.fill(new Path2D("M0 14L-22 50L-7 54Z"));
+    if (wear.line) g.stroke(new Path2D(wear.line));
+    if (wear.fill) g.fill(new Path2D(wear.fill));
+    g.restore();
   };
   figure(POSES.march[1], 90, "#4A524B");
-  figure(POSES.march[0], 450, "#B7FF00");
+  figure(POSES.march[0], 450, "#B7FF00", state.outfit);
 
   g.textAlign = "center";
   const text = (value, y, size, color, weight = 800) => {

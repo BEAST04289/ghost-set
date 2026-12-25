@@ -14,11 +14,11 @@ const MOVES = {
 
 // Riya is not a real person. Her sets rotate so day 2 looks different from day 1.
 const DEMO_SETS = [
-  { from: "Riya", demo: true, t: 0, moves: [["march", 15, 10], ["wallpush", 15, 5], ["sitstand", 15, 5], ["wallsit", 15, 3]],
+  { from: "Riya", demo: true, outfit: "headband", t: 0, moves: [["march", 15, 10], ["wallpush", 15, 5], ["sitstand", 15, 5], ["wallsit", 15, 3]],
     hard: [3, "My legs shook here. Count to five with me."] },
-  { from: "Riya", demo: true, t: 0, moves: [["march", 15, 11], ["sitstand", 15, 5], ["wallpush", 15, 6], ["plank", 15, 3]],
+  { from: "Riya", demo: true, outfit: "headband", t: 0, moves: [["march", 15, 11], ["sitstand", 15, 5], ["wallpush", 15, 6], ["plank", 15, 3]],
     hard: [3, "Look at the floor, breathe slow. Nearly there."] },
-  { from: "Riya", demo: true, t: 0, moves: [["march", 20, 13], ["wallpush", 15, 6], ["wallsit", 20, 4]],
+  { from: "Riya", demo: true, outfit: "headband", t: 0, moves: [["march", 20, 13], ["wallpush", 15, 6], ["wallsit", 20, 4]],
     hard: [2, "Longer wall sit today. I stayed. So can you."] },
 ];
 
