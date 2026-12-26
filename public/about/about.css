@@ -1,0 +1,57 @@
+/* The landing page. Same colours and font as the app, but a normal scrolling page. */
+@font-face { font-family: Manrope; font-weight: 500; font-display: swap; src: url("/fonts/manrope-500.woff2") format("woff2"); }
+@font-face { font-family: Manrope; font-weight: 800; font-display: swap; src: url("/fonts/manrope-800.woff2") format("woff2"); }
+:root { --bg: #050706; --glow: #101A10; --lime: #B7FF00; --on-lime: #101800; --text: #F4F7F2; --muted: #A4AEA5; --line: rgba(255, 255, 255, .12); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: radial-gradient(120% 700px at 50% 0, var(--glow), transparent 75%), var(--bg); color: var(--text); font: 500 17px/1.55 Manrope, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+.bar, main, footer { max-width: 1040px; margin: 0 auto; padding-left: 20px; padding-right: 20px; }
+.bar { display: flex; justify-content: space-between; align-items: center; height: 68px; }
+.bar strong { font-size: 19px; font-weight: 800; }
+.bar a { padding: 10px 0; font-weight: 800; }
+section { padding: 44px 0; }
+h1 { font-size: clamp(40px, 7vw, 66px); line-height: 1.03; font-weight: 800; letter-spacing: -.045em; text-wrap: balance; }
+h2 { font-size: clamp(28px, 4vw, 40px); line-height: 1.12; font-weight: 800; letter-spacing: -.03em; margin-bottom: 28px; text-wrap: balance; }
+h3, dt { font-size: 19px; font-weight: 800; }
+.lead { margin: 18px 0 26px; font-size: 19px; color: var(--muted); max-width: 34em; }
+.main { display: flex; align-items: center; justify-content: center; min-height: 58px; padding: 0 28px; border-radius: 14px; background: var(--lime); color: var(--on-lime); font-weight: 800; font-size: 18px; text-decoration: none; }
+.note { margin-top: 12px; font-size: 15px; color: var(--muted); }
+.hero { padding-top: 20px; }
+.steps p, dd, details p { color: var(--muted); }
+.steps { list-style: none; display: grid; gap: 40px; counter-reset: s; }
+.steps img { display: block; width: 100%; max-width: 270px; height: auto; margin: 0 auto 18px; border-radius: 30px; border: 1px solid var(--line); }
+.steps h3::before { counter-increment: s; content: counter(s) ". "; color: var(--lime); }
+dl > div { padding: 18px 0; border-top: 1px solid var(--line); }
+details { border-top: 1px solid var(--line); }
+summary { padding: 18px 0; font-weight: 800; cursor: pointer; }
+details p { padding-bottom: 18px; max-width: 44em; }
+.end { text-align: center; padding-bottom: 64px; }
+footer { padding-top: 24px; padding-bottom: 40px; border-top: 1px solid var(--line); font-size: 15px; color: var(--muted); }
+
+/* the walking scene, drawn by the app's own code */
+.road { margin: 28px -20px 0; background: radial-gradient(38% 60% at 72% 62%, rgba(183, 255, 0, .13), transparent); }
+.scene { display: block; width: 100%; }
+.road figcaption { display: flex; padding: 0 8.5%; font-weight: 800; font-size: 15px; }
+.road figcaption span { flex: 1; text-align: center; }
+.muted { color: var(--muted); }
+.lime { color: var(--lime); }
+.fig path, .fig circle { fill: none; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.fig.me .limbs, .fig.me .head { stroke: var(--lime); }
+.fig.ghost .limbs, .fig.ghost .head { stroke: #4A524B; }
+.fig .look { stroke: var(--text); stroke-width: 4; }
+.fig .look.solid { fill: var(--text); stroke-width: 1.5; }
+.fig.ghost .look { stroke: #7D877F; }
+.shadow { fill: rgba(183, 255, 0, .16); }
+.ground { stroke: rgba(255, 255, 255, .2); stroke-width: 1.5; }
+.ticks { stroke: rgba(183, 255, 0, .5); stroke-width: 2; stroke-linecap: round; }
+
+@media (min-width: 760px) {
+  section { padding: 64px 0; }
+  .hero { display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; align-items: center; }
+  .road { margin: 0; }
+  .main { display: inline-flex; }
+  .steps { grid-template-columns: repeat(3, 1fr); gap: 32px; }
+  .steps img { margin-left: 0; }
+  dl > div { display: grid; grid-template-columns: 260px 1fr; gap: 24px; }
+}

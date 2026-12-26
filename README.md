@@ -4,6 +4,8 @@
 
 **Open the app:** https://ghosted-bay.vercel.app
 
+**What it is, in one page:** https://ghosted-bay.vercel.app/about
+
 A one-minute workout a friend saved for you. Open their link, move beside their ghost, send one back. No signup.
 
 Built for people just starting out. Theme: **every rep moves you forward**, so each rep is a step on a trail that never goes backwards.
@@ -59,6 +61,7 @@ The key lives only in Vercel. Never commit it.
 | `public/js/plans.js` | Your own plans, and nudges to friends |
 | `public/js/settings.js` | Settings, your data, home screen, and sample data for reviewers |
 | `public/sw.js` | Opens the app without internet; always prefers the newest version |
+| `public/about/` | The landing page for people who have not met the app |
 | `public/js/app.js` | Today, result, send, challenge, trail and coach screens |
 | `api/coach.py` | The AI coach |
 

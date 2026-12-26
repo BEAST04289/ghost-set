@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050706">
+  <title>What is Ghosted?</title>
+  <meta name="description" content="One-minute workouts beside a friend’s ghost. For beginners, with no signup.">
+  <meta property="og:title" content="Ghosted: work out beside a friend’s ghost">
+  <meta property="og:description" content="One minute, no gym, no signup. See how it works.">
+  <meta property="og:image" content="https://ghosted-bay.vercel.app/preview.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/icon-192.png">
+  <link rel="stylesheet" href="/about/about.css">
+</head>
+<body>
+  <header class="bar"><strong>Ghosted</strong><a href="/">Open the app</a></header>
+
+  <main>
+    <section class="hero">
+      <div>
+        <h1>Work out beside a friend’s ghost.</h1>
+        <p class="lead">Your friend does a one-minute workout and sends you the link. You do it next to their ghost, whenever you’re free. Then you send yours back.</p>
+        <a class="main" href="/">Try a one-minute set</a>
+        <p class="note">Free. Opens in your browser, with no signup or download.</p>
+      </div>
+      <div id="scene"></div>
+    </section>
+
+    <section>
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li><img src="/about/today.jpg" width="390" height="844" alt="The home screen: a friend’s ghost and you, with a Start button">
+          <h3>Open the link</h3><p>A friend’s ghost is waiting. New here? Riya, our demo friend, goes first.</p></li>
+        <li><img src="/about/set.jpg" width="390" height="844" loading="lazy" alt="During a set, the friend’s note appears beside the timer">
+          <h3>Move beside them</h3><p>Follow the figure for about a minute. Your friend’s note appears where they struggled.</p></li>
+        <li><img src="/about/result.jpg" width="390" height="844" loading="lazy" alt="The result screen, with the steps you earned and a note to leave for your friend">
+          <h3>Send yours back</h3><p>Leave your own note and pass it on through WhatsApp.</p></li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>Why you might actually stick with it</h2>
+      <dl>
+        <div><dt>It’s short</dt><dd>One minute at home or in a hostel room. No equipment beyond a wall and a chair.</dd></div>
+        <div><dt>Friends, on your time</dt><dd>You and your friend never need to be free at the same time.</dd></div>
+        <div><dt>Missing a day is fine</dt><dd>Your steps never go down. After a break, the next set is shorter.</dd></div>
+        <div><dt>Beginners can win</dt><dd>After the first round, challenges are scored against your own usual.</dd></div>
+        <div><dt>It fits your day</dt><dd>Tell the AI coach “exhausted from exams” and it builds a gentler set. You can also build your own plan.</dd></div>
+      </dl>
+    </section>
+
+    <section>
+      <h2>Before you start</h2>
+      <details><summary>Do I need to be fit?</summary><p>No. It’s made for people who are just starting, and you can stop a set at any point.</p></details>
+      <details><summary>What if none of my friends use it?</summary><p>Start with Riya, the demo friend. Then send your set to anyone on WhatsApp. They only need the link.</p></details>
+      <details><summary>What happens to my data?</summary><p>There’s no account, and your progress stays in your browser. A link you send carries your name, note and steps to whoever opens it. What you type to the coach goes to Google’s Gemini.</p></details>
+      <details><summary>Is it medical advice?</summary><p>No. Stop if anything hurts, and check with a doctor if you have an injury or a health condition.</p></details>
+    </section>
+
+    <section class="end">
+      <h2>The one time you’ll want to be ghosted.</h2>
+      <a class="main" href="/">Try a one-minute set</a>
+    </section>
+  </main>
+
+  <footer>Made by Shaurya Upadhyay. <a href="https://github.com/BEAST04289/ghost-set">See the code</a></footer>
+
+  <script src="/js/data.js"></script>
+  <script src="/js/store.js"></script>
+  <script src="/js/figure.js"></script>
+  <script src="/js/ui.js"></script>
+  <script>document.getElementById("scene").append(ghostScene("Your friend", "march", "headband"));</script>
+</body>
+</html>
