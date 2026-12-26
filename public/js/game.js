@@ -178,6 +178,8 @@ function wardrobe() {
 }
 
 /* ---------- story card ---------- */
+// The address is the most important line: it is how a stranger who sees the story finds the app.
+// Everything sits above the bottom fifth, which story apps cover with their reply bar.
 function storyCard(big, title, sub) {
   const c = document.createElement("canvas");
   c.width = 1080;
@@ -194,7 +196,7 @@ function storyCard(big, title, sub) {
 
   // A friend's ghost and you, side by side.
   const figure = (pose, left, color, look) => {
-    const p = pose.map(([x, y]) => [left + x * 5.4, 260 + y * 5.4]);
+    const p = pose.map(([x, y]) => [left + x * 5.4, 190 + y * 5.4]);
     g.strokeStyle = color;
     g.lineWidth = 32;
     for (const line of [[1, 2], [2, 3, 4], [2, 5, 6], [1, 7, 8], [1, 9, 10]]) {
@@ -226,18 +228,24 @@ function storyCard(big, title, sub) {
     g.font = `${weight} ${size}px Manrope, sans-serif`;
     g.fillText(value, 540, y, 960);
   };
-  text(big, 1250, 280, "#B7FF00");
-  text(title, 1390, 70, "#F4F7F2");
-  text(sub, 1480, 46, "#A4AEA5", 500);
-  text("Ghosted", 1740, 54, "#F4F7F2");
-  text("Every rep moves you forward", 1815, 40, "#B7FF00", 500);
+  text(big, 1090, 270, "#B7FF00");
+  text(title, 1210, 70, "#F4F7F2");
+  text(sub, 1285, 44, "#A4AEA5", 500);
+  g.fillStyle = "#B7FF00";
+  g.beginPath();
+  g.roundRect(120, 1350, 840, 120, 40);
+  g.fill();
+  text(location.host, 1428, 52, "#101800");
+  text("Ghosted. Every rep moves you forward.", 1545, 40, "#F4F7F2", 500);
   return c;
 }
 
 function shareStory(big, title, sub) {
   storyCard(big, title, sub).toBlob(async (blob) => {
     const file = new File([blob], "ghosted.png", { type: "image/png" });
-    if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] }).catch(() => {});
+    // Chat apps can show the text as a link people can tap. An image alone cannot be tapped.
+    const post = { files: [file], text: `Move beside my ghost: ${baseUrl()}` };
+    if (navigator.canShare?.(post)) return navigator.share(post).catch(() => {});
     h("a", { href: URL.createObjectURL(blob), download: "ghosted.png" }).click();
     toast("Story image saved");
   });
