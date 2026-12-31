@@ -42,7 +42,9 @@ function waitingSet() {
   if (linked) return linked;
   const unread = state.inbox.find((s) => !s.done);
   if (unread) return unread;
-  return DEMO_SETS[state.sessions.length % DEMO_SETS.length];
+  const preset = DEMO_SETS[state.sessions.length % DEMO_SETS.length];
+  if (state.sample) return preset;
+  return { solo: true, moves: preset.moves };
 }
 
 // Turn any set into what the player needs: swap knee moves if asked, and apply your
@@ -57,13 +59,13 @@ function fit([id, sec, ghost], adjust) {
 }
 const forPlayer = (set) => ({
   moves: set.moves.map((m) => fit(m, set.fixed ? 0 : state.effort)),
-  ghost: set.self ? "Past you" : set.from || "Pace",
+  ghost: set.self ? "Past you" : set.paced ? "Pace" : set.from || "Pace",
   friend: set.self ? null : set.from || null,
   demo: !!set.demo,
   hard: set.hard || null,
   outfit: set.outfit || "",
   // What the relay had gathered when it reached you.
-  relay: set.demo || set.self || !set.from ? null
+  relay: set.invite || set.demo || set.self || !set.from ? null
     : set.relay || { legs: 1, steps: set.moves.reduce((n, m) => n + (m[2] || 0), 0), names: [set.from] },
 });
 function relayStrip(relay, mine = 0) {
@@ -188,10 +190,12 @@ function finishDuel(them, count) {
   const verdict = judge(me, them);
   const prize = { win: 10, tie: 5, loss: 0 }[verdict.result];
   state.reps[them.move] = [...(state.reps[them.move] || []), count].slice(-3);
-  const [won, lost] = rivalry(them.from);
-  state.rivalry[them.from] = [won + (verdict.result === "win"), lost + (verdict.result === "loss")];
+  if (!them.demo) {
+    const [won, lost] = rivalry(them.from);
+    state.rivalry[them.from] = [won + (verdict.result === "win"), lost + (verdict.result === "loss")];
+  }
   if (verdict.result === "win") state.wins += 1;
-  const out = addSteps(count + prize, them.from, DUEL_SECONDS, true);
+  const out = addSteps(count + prize, them.demo ? null : them.from, DUEL_SECONDS, true);
   if (them.key) { state.duelSeen = them.key; state.duel = null; }
   save();
   show(showVerdict, them, me, verdict, prize, out);
@@ -218,7 +222,7 @@ function showVerdict(them, me, verdict, prize, out) {
     h("h1", {}, headline),
     h("p", { class: "muted" }, verdict.fair ? "Scored against your own usual, so anyone can win." : "First round: most reps. Next time it is you against your own usual."),
     h("section", { class: "card" }, bar("You", me, true), bar(them.from, them, false),
-      h("p", { class: "row between small" }, h("span", { class: "muted" }, "All time"), h("strong", {}, `You ${won}, ${them.from} ${lost}`))),
+      !them.demo && h("p", { class: "row between small" }, h("span", { class: "muted" }, "All time"), h("strong", {}, `You ${won}, ${them.from} ${lost}`))),
     prize > 0 && h("p", { class: "lime center" }, `+${prize} bonus steps`),
     bonusLines(out),
     name,
@@ -239,20 +243,25 @@ function showToday() {
   const away = daysAway();
   const first = !state.sessions.length;
   let set = waitingSet();
-  const doneToday = set.demo && lastSession()?.d === today() && !state.away;
+  const doneToday = (set.solo || set.demo) && lastSession()?.d === today() && !state.away;
   if (away >= 2) set = shorter(set);
-  const duel = state.duel;
+  const duel = linked ? null : state.duel;
   const who = duel ? duel.from : set.from;
+  const newHere = !!set.solo && first && !duel;
+  const nothingYet = first && !state.steps; // no empty counters on anyone's first screen
+  const noFriends = !Object.keys(state.board).length;
+  // Who a share back would go to: the friend whose challenge or link is on screen.
+  const replyTo = duel ? duel.from : !set.solo && !set.demo && !set.reply ? set.from : "";
   const moves = forPlayer(set).moves;
 
   const head = h("header", { class: "top" },
     h("span", { class: "brand" }, "Ghosted"),
     h("div", { class: "row" },
-      h("button", { class: "tag", onclick: () => show("trail"), "aria-label": weeksText(flame().weeks) }, icon("flame"), flame().weeks),
-      h("button", { class: "pill", onclick: () => show("trail") }, `${state.steps} steps`),
+      !nothingYet && h("button", { class: "tag", onclick: () => show("trail"), "aria-label": weeksText(flame().weeks) }, icon("flame"), flame().weeks),
+      !nothingYet && h("button", { class: "pill", onclick: () => show("trail") }, `${state.steps} steps`),
       h("button", { class: "gear", "aria-label": "Settings", onclick: () => show(showSettings) }, icon("tune"))));
 
-  if (state.movedOn === today()) {
+  if (state.movedOn === today() && !linked && !duel) {
     return fill(screen, head,
       h("h1", {}, "See you tomorrow."),
       h("p", { class: "muted" }, "Rest is fine. Your trail stays exactly where it is."),
@@ -262,9 +271,13 @@ function showToday() {
 
   const [headline, sub] = duel
     ? [`${who} challenged you.`, `${MOVES[duel.move].name} for ${DUEL_SECONDS} seconds. ${who} did ${duel.count}.`]
+    : newHere ? ["Move together, whenever you’re free.", "A one-minute workout you swap with a friend by link. No signup."]
+    : set.reply ? [`${who} shared back.`, `${who} is on your Friends board. Their set is waiting.`]
+    : set.invite ? [`${who} invited you.`, "One minute of easy moves, at your own pace. No signup."]
     : set.nudge ? [`${who} nudged you.`, `“${set.nudge}”`]
     : away >= 2 ? ["Welcome back.", `You ghosted us, but your ${state.steps} steps stayed. Today is shorter, and coming back adds 10.`]
     : doneToday ? ["You showed up today.", "That is enough. Anything more is a bonus."]
+    : set.solo ? ["One small step today.", noFriends ? "Start solo, or bring a friend along." : "A minute now counts for the whole day."]
     : first || !set.demo ? [`${who} saved you a spot.`, first ? "Move beside their ghost. No signup." : "Your turn on the trail."]
     : ["One small step today.", `${who} is waiting on the trail.`];
 
@@ -272,11 +285,15 @@ function showToday() {
   const actions = duel
     ? [h("button", { class: "btn-main", onclick: () => startDuel(duel) }, "Accept challenge"),
        h("button", { class: "text-btn", onclick: () => start(set) }, "Do a set instead")]
+    : newHere
+    ? [h("button", { class: "btn-main", onclick: () => invite() }, "Add a friend"),
+       h("button", { class: "btn-second", onclick: () => start(set) }, "Start solo")]
     : doneToday
-    ? [h("button", { class: "btn-main", onclick: invite }, "Send a friend your set"),
-       h("button", { class: "text-btn", onclick: () => start(set) }, `Go again with ${who}`)]
-    : [h("button", { class: "btn-main", onclick: () => start(set) }, `Start with ${who}`),
+    ? [h("button", { class: "btn-main", onclick: () => invite() }, "Share with a friend"),
+       h("button", { class: "text-btn", onclick: () => start(set) }, set.solo ? "Go again" : `Go again with ${who}`)]
+    : [h("button", { class: "btn-main", onclick: () => start(set) }, set.solo ? "Start solo" : set.invite ? "Start the set" : `Start with ${who}`),
        h("button", { class: "text-btn", onclick: openRescue }, "Not today")];
+  if (set.solo && !first && noFriends && !duel && !doneToday) actions.splice(1, 0, h("button", { class: "btn-second", onclick: () => invite() }, "Add a friend"));
 
   const challenge = todaysChallenge();
   const plan = todaysPlan();
@@ -284,32 +301,100 @@ function showToday() {
   fill(screen, head,
     state.sample && h("button", { class: "banner", onclick: leaveSample }, "Sample data. Tap to go back to yours"),
     h("div", {}, h("h1", {}, headline), h("p", { class: "muted" }, sub)),
-    ghostScene(set.demo && who === set.from ? `${who} (demo)` : who, duel ? duel.move : "march", duel ? duel.outfit : set.outfit),
+    ghostScene(!duel && set.paced ? "Pace" : who || (newHere ? "Your friend" : "Pace"), duel ? duel.move : "march", duel ? duel.outfit : set.outfit),
     !duel && !doneToday && relayStrip(forPlayer(set).relay),
-    actions,
+    actions[0],
+    replyTo && h("button", { class: "btn-second", onclick: () => invite(replyTo) }, `Share back with ${replyTo}`),
+    replyTo && h("p", { class: "muted small center hint" }, `Sharing back lets ${replyTo} add you to their Friends board.`),
+    actions.slice(1),
+    newHere && h("ol", { class: "how", "aria-label": "How it works" },
+      ["Send your friend a link", "They move and share back", "You’re on each other’s board"].map((t) => h("li", {}, t))),
+    newHere && h("button", { class: "text-btn", onclick: openRescue }, "Not today"),
     !duel && !doneToday && h("div", { class: "set-line" },
       h("p", {}, `${lengthOf(moves)}: ${moves.map(([id]) => MOVES[id].name.toLowerCase()).join(", ")}.`),
       set.hard?.[1] && h("p", { class: "lime" }, `${who} left a note at the hard part.`),
-      state.shared[who] > 0 && h("p", { class: "muted" }, `Your trail together: ${state.shared[who]} steps.`),
+      who && state.shared[who] > 0 && h("p", { class: "muted" }, `Your trail together: ${state.shared[who]} steps.`),
       state.effort < 0 && h("p", { class: "muted" }, "Shorter today, because you said it was too hard."),
       state.effort > 0 && h("p", { class: "muted" }, "A little longer, because it felt easy.")),
-    weekStrip(),
+    !nothingYet && weekStrip(),
     h("div", { class: "list" },
       !state.profile && row("tune", "Fit it to you", "4 taps, then the coach builds your set", () => openStart()),
       plan && row("check", `Today’s plan: ${plan.name}`, planLine(plan), () => startPlan(plan)),
       sessionsIn(lastWeek()).length > 0 && state.weekSeen !== lastWeek() && row("play", "Your week is ready", "Tap through it, then share it", () => show(showWeek, lastWeek())),
-      !duel && row("bolt", `Challenge: ${challenge.title.toLowerCase()}`, `Riya (demo) did ${challenge.riya} in ${DUEL_SECONDS}s. Beat her?`, () => startDuel(riyaDuel())),
+      !duel && row("bolt", `Challenge: ${challenge.title.toLowerCase()}`, `Beat the target of ${challenge.target} in ${DUEL_SECONDS}s.`, () => startDuel(targetDuel())),
       row("play", "Red light, green light", "40 seconds. March on lime, freeze on dark", startGame),
       habitRow(),
       state.sessions.length > 0 && !standalone() && !state.sample && row("today", "Keep it on your home screen", "Opens like an app, even offline", addToHome),
-      row("people", "Nudge a friend", "Your words, with a set to match", openNudge)));
+      !newHere && !(set.solo && noFriends) && row("people", "Add a friend", "Share a link to move together", () => invite()),
+      !newHere && row("people", "Nudge a friend", "Your words, with a set to match", openNudge)));
 }
 
 // Your last set as you really did it, or the waiting one if you have not moved yet.
 const setToShare = () => state.mine || waitingSet().moves.map(([id, sec]) => [id, sec, stepsFor(id, sec)]);
-function invite() {
-  sendSet({ from: state.name || "A friend", moves: setToShare(), hard: null, t: 0 },
-    "Fancy a one-minute set with me? No signup.");
+function invite(to = "") {
+  if (state.sample) {
+    return openSheet(
+      h("h2", {}, "Sample data is on"),
+      h("p", { class: "muted" }, "An invitation from here would carry made-up progress. Switch back to yours first."),
+      h("button", { class: "btn-main", onclick: () => { leaveSample(); invite(to); } }, "Back to my data"));
+  }
+  const name = h("input", { id: "invite-name", maxlength: 16, autocomplete: "given-name", enterkeyhint: "send",
+    placeholder: "Your first name", value: state.name });
+  const message = () => to ? `Hey ${to}, it’s ${state.name}! Open my link to add me back on Ghosted.`
+    : `It’s ${state.name}! Join me for a minute on Ghosted. Open my link, then tap Share back.`;
+  // The link for the name typed so far, or nothing (with a reminder) if there is no name yet.
+  const link = () => {
+    const from = str(name.value, 16);
+    if (!from) { name.focus(); toast("Enter your name first"); return ""; }
+    state.name = from;
+    save();
+    const mine = state.mine;
+    // Without a workout of your own the invitation carries a routine, never a made-up result.
+    return setLink({ from, moves: setToShare(), invite: true, paced: !mine, reply: !!to, pair: to || undefined,
+      t: 0 });
+  };
+  const spare = h("input", { readonly: true, hidden: true, "aria-label": "Your invitation link" });
+  const showSpare = (url) => { spare.value = url; spare.hidden = false; spare.select?.(); toast("Press and hold the link to copy it"); };
+  let busy = false;
+  const share = async () => {
+    const url = busy ? "" : link();
+    if (!url) return;
+    busy = true;
+    try {
+      await navigator.share({ text: message(), url });
+      closeSheet();
+      toast(to ? `When ${to} opens your link, you’ll appear in Friends.` : "When they share back, open their link");
+    } catch (err) {
+      if (err.name !== "AbortError") toast("Sharing didn’t open. Use WhatsApp or Copy link.");
+    }
+    busy = false;
+  };
+  const native = !!navigator.share;
+  const whatsapp = h("a", { class: native ? "btn-second" : "btn-main", target: "_blank", rel: "noopener", href: "https://wa.me/",
+    onclick: (e) => {
+      const url = link();
+      if (!url) return e.preventDefault();
+      e.currentTarget.href = `https://wa.me/?text=${encodeURIComponent(`${message()} ${url}`)}`;
+    } }, native ? "WhatsApp" : "Send on WhatsApp");
+  const copyLink = h("button", { class: "btn-second", onclick: () => {
+    const url = link();
+    if (!url) return;
+    navigator.clipboard?.writeText(url).then(() => toast("Link copied"), () => showSpare(url)) ?? showSpare(url);
+  } }, "Copy link");
+  name.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing) return;
+    e.preventDefault();
+    (native ? share : () => whatsapp.click())();
+  });
+  openSheet(
+    h("h2", {}, to ? `Add ${to} back` : "Add a friend"),
+    h("p", { class: "muted" }, to
+      ? `Send your link to ${to}. When they open it, you’re on their Friends board.`
+      : "Send your link to a friend. When they share back, open their link and you’re on each other’s Friends board."),
+    h("label", { class: "field", for: "invite-name" }, "Name your friend will see"), name,
+    native && h("button", { class: "btn-main", onclick: share }, "Share"),
+    native ? h("div", { class: "pair" }, whatsapp, copyLink) : [whatsapp, copyLink],
+    spare);
 }
 
 /* ---------- Not today ---------- */
@@ -321,7 +406,7 @@ function openRescue() {
     h("h2", {}, "That’s fine. Pick what fits."),
     option("Easier version", "30 seconds, two gentle moves. Counts in full.",
       () => start({ from: null, moves: EASY_SET, hard: null, fixed: true })),
-    option(`${set.from}’s saved set`, "Do it at your own pace. Counts in full.", () => start(set)),
+    option(set.solo ? "Today’s set" : set.paced ? `${set.from}’s invitation` : `${set.from}’s saved set`, "Do it at your own pace. Counts in full.", () => start(set)),
     option("Move to tomorrow", "Once. After that it counts as missed.", () => {
       const already = state.movedOn && daysBetween(state.movedOn, today()) <= 1;
       if (already) return toast("Already moved once. Try the easier one?");
@@ -383,10 +468,10 @@ function showResult(set, result, out) {
   const name = h("input", { maxlength: 16, placeholder: "Your first name", value: state.name, "aria-label": "Your name", autocomplete: "given-name" });
 
   const send = () => {
-    state.name = name.value.trim();
+    state.name = str(name.value, 16);
     save();
     if (!state.name) { name.focus(); return toast("Add a name so your friend knows it’s you"); }
-    sendSet({ from: state.name, moves: asDone(set.moves, steps), hard: [hardest, note.value.trim() || "This part got me. Stay with it."],
+    sendSet({ from: state.name, reply: !!(friend && !set.demo), moves: asDone(set.moves, steps), hard: [hardest, note.value.trim() || "This part got me. Stay with it."],
       relay: set.relay
         ? { legs: set.relay.legs + 1, steps: set.relay.steps + steps, names: [...set.relay.names, state.name].slice(-4) }
         : { legs: 1, steps, names: [state.name] },
@@ -410,7 +495,7 @@ function showResult(set, result, out) {
       h("h2", {}, "Leave your friend a note"),
       h("p", { class: "muted small" }, "They see it at the part you found hardest."),
       h("div", { class: "chips" }, picks), note, name),
-    h("button", { class: "btn-main", onclick: send }, "Send to a friend"),
+    h("button", { class: "btn-main", onclick: send }, friend && !set.demo ? `Share back with ${friend}` : "Share with a friend"),
     h("div", { class: "pair" },
       h("button", { class: "btn-second", onclick: () => shareStory(`+${steps}`, friend ? `Moved with ${friend}` : "I showed up", `${state.days} days showed up, ${state.steps} steps`) }, "Share story"),
       h("button", { class: "btn-second", onclick: () => { linked = null; show("today"); } }, "Done")));
@@ -421,12 +506,15 @@ function showResult(set, result, out) {
 
 /* ---------- Send ---------- */
 const sendSet = (set, message) => openSend(setLink(set), message, () => show(showPreview, set));
-function openSend(url, message, preview) {
+function openSend(url, message, preview, to = "") {
   const text = `${message} ${url}`;
   openSheet(
-    h("h2", {}, "Send it to a friend"),
+    h("h2", {}, to ? `Send your link to ${to}` : "Send it to a friend"),
     h("a", { class: "btn-main", target: "_blank", rel: "noopener", href: `https://wa.me/?text=${encodeURIComponent(text)}` }, "Send on WhatsApp"),
-    navigator.share && h("button", { class: "btn-second", onclick: () => navigator.share({ text: message, url }).catch(() => {}) }, "Share another way"),
+    navigator.share && h("button", { class: "btn-second", onclick: async () => {
+      try { await navigator.share({ text: message, url }); }
+      catch (err) { if (err.name !== "AbortError") toast("Try Copy link instead"); }
+    } }, "Share another way"),
     h("button", { class: "btn-second", onclick: () => copy(url) }, "Copy link"),
     preview && h("button", { class: "text-btn", onclick: preview }, "See what your friend sees"));
 }
@@ -486,7 +574,7 @@ function showTrail() {
       friends.length > 0 && h("section", { class: "card" }, h("h2", {}, "Steps together"),
         friends.map(([n, s]) => h("div", { class: "row between" }, h("span", {}, n), h("strong", { class: "lime" }, s)))),
       h("button", { class: "btn-main", onclick: openNudge }, "Nudge a friend"),
-      h("button", { class: "btn-second", onclick: invite }, "Invite someone new"),
+      h("button", { class: "btn-second", onclick: () => invite() }, "Add a friend"),
     ],
     Rewards: () => [
       wardrobe(),
@@ -581,15 +669,34 @@ function renderPlan(out) {
 }
 
 /* ---------- sheet and boot ---------- */
+let opener = null; // where focus goes back to when the sheet closes
+const behind = (on) => { screen.inert = on; nav.inert = on; };
 function openSheet(...content) {
+  if (sheet.hidden) opener = document.activeElement;
   fill(sheet, h("div", { class: "sheet-back", onclick: closeSheet }),
     h("div", { class: "sheet-body", role: "dialog", "aria-modal": "true", tabindex: "-1" }, content,
       h("button", { class: "text-btn", onclick: closeSheet }, "Close")));
   sheet.hidden = false;
   document.getElementById("toast").classList.remove("show");
-  sheet.querySelector(".sheet-body").focus();
+  const body = sheet.querySelector(".sheet-body");
+  const title = sheet.querySelector("h2");
+  if (title) body.setAttribute("aria-label", title.textContent);
+  behind(true);
+  body.focus();
 }
-function closeSheet() { sheet.hidden = true; }
+function closeSheet() {
+  if (sheet.hidden) return;
+  sheet.hidden = true;
+  sheet.style.bottom = "";
+  behind(false);
+  if (opener?.isConnected) opener.focus({ preventScroll: true });
+}
+// Phone keyboards cover the bottom of the page, so lift the sheet above them.
+window.visualViewport?.addEventListener("resize", () => {
+  const view = window.visualViewport;
+  const covered = view.scale > 1.01 ? 0 : Math.max(0, window.innerHeight - view.height - view.offsetTop);
+  sheet.style.bottom = covered > 80 ? `${covered}px` : "";
+});
 
 for (const b of nav.querySelectorAll("button")) {
   b.prepend(icon(b.dataset.tab));
@@ -599,6 +706,7 @@ function boot() {
   if (state.sample && location.hash) restoreMine(); // a friend's link belongs in your real progress
   linked = readLink(); current = null;
   show("today");
+  if (linkNote) toast(linkNote);
 }
 window.addEventListener("hashchange", boot);
 window.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });

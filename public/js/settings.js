@@ -50,7 +50,7 @@ function showSettings() {
       h("button", { class: "btn-second", onclick: addToHome }, "Add to home screen")),
     h("section", { class: "card" },
       h("h2", {}, "Your data"),
-      h("p", { class: "muted small" }, "Your progress stays in this browser. There is no account, and we never see it. A link you send carries your name, note and steps to the friend who opens it. What you type to the coach goes to Google’s Gemini."),
+      h("p", { class: "muted small" }, "Your progress stays in this browser. There is no account, and we never see it. A link you send carries your name, note and steps to the friend who opens it. Keep your restore link private. It includes your progress and Friends board. What you type to the coach goes to Google’s Gemini."),
       h("button", { class: "btn-second", onclick: () => copy(restoreLink()) }, "Copy my restore link"),
       h("button", { class: "btn-second", onclick: openRestore }, "Restore from a link"),
       h("button", { class: "text-btn danger", onclick: openDelete }, "Delete my data")),
@@ -75,17 +75,16 @@ function openRestore() {
   const box = h("input", { placeholder: "Paste your restore link", "aria-label": "Restore link" });
   openSheet(
     h("h2", {}, "Restore from a link"),
-    h("p", { class: "muted small" }, "It replaces the progress here if the link has more steps."),
+    h("p", { class: "muted small" }, "A link with more steps restores your progress. On a new device you can also restore friends before your first workout."),
     box,
     h("button", { class: "btn-main", onclick: () => {
       const code = box.value.match(/#r=[\w-]+/)?.[0];
       if (!code) return toast("That is not a restore link");
-      const before = state.steps;
       history.replaceState(null, "", code);
       readLink();
       history.replaceState(null, "", baseUrl());
       show("today");
-      toast(state.steps > before ? "Progress restored" : "You already have more steps here");
+      toast(linkNote || "Your current progress is already up to date.");
     } }, "Restore"));
 }
 

@@ -61,9 +61,9 @@ function weekStrip() {
 /* ---------- daily challenge ---------- */
 const DUEL_SECONDS = 30;
 const CHALLENGES = [
-  { move: "sitstand", title: "Sit to stand", riya: 9 },
-  { move: "wallpush", title: "Wall push-ups", riya: 8 },
-  { move: "march", title: "Marching", riya: 30 },
+  { move: "sitstand", title: "Sit to stand", target: 9 },
+  { move: "wallpush", title: "Wall push-ups", target: 8 },
+  { move: "march", title: "Marching", target: 30 },
 ];
 const dayNumber = () => Math.floor(Date.parse(today()) / 86400000);
 
@@ -71,9 +71,9 @@ function todaysChallenge() {
   const pool = state.profile?.knees ? CHALLENGES.filter((c) => !MOVES[c.move].knee) : CHALLENGES;
   return pool[dayNumber() % pool.length];
 }
-const riyaDuel = () => {
+const targetDuel = () => {
   const c = todaysChallenge();
-  return { from: "Riya", demo: true, outfit: "headband", move: c.move, count: c.riya, usual: 0 };
+  return { from: "Pace", demo: true, outfit: "", move: c.move, count: c.target, usual: 0 };
 };
 // Your "usual" is the average of your last three tries.
 const usualOf = (move) => {
@@ -111,20 +111,21 @@ function weekChart() {
 function friendsBoard() {
   const week = weekStart(today());
   let rows = Object.entries(state.board).map(([name, f]) => ({ name, days: f.w === week ? f.k : 0 }));
-  if (!rows.length) rows = [{ name: "Riya", demo: true, days: 3 }];
   rows.push({ name: "You", me: true, days: weekDays() });
   rows.sort((a, b) => b.days - a.days || (b.me ? 1 : -1));
   return h("section", { class: "card" },
     h("h2", {}, "Who showed up this week"),
-    rows.slice(0, 6).map((r, i) => {
+    rows.map((r, i) => {
       const [won, lost] = rivalry(r.name);
       return h("div", { class: "rank" + (r.me ? " me" : "") },
         h("b", {}, i + 1),
-        h("span", { class: "grow" }, h("strong", {}, r.demo ? `${r.name} (demo)` : r.name),
+        h("span", { class: "grow" }, h("strong", {}, r.name),
           !r.me && won + lost > 0 && h("span", { class: "muted small" }, `You ${won}, ${r.name} ${lost}`)),
         h("span", { class: "small" }, `${r.days} ${r.days === 1 ? "day" : "days"}`));
     }),
-    h("p", { class: "muted small" }, "A friend’s number updates when they send you a link."));
+    h("p", { class: "muted small" }, rows.length > 1
+      ? "Numbers update when a friend sends you a new link."
+      : "No friends here yet. Open a friend’s link to add them, and share yours back so they can add you."));
 }
 
 const BADGES = [

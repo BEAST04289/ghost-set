@@ -36,6 +36,8 @@ Tap the sliders icon at the top right, then find **For reviewers** at the bottom
 
     python dev_server.py          # then open http://localhost:8000
     python -m unittest discover tests
+    node tests/friend-flow.cjs           # invite and share back, no browser needed
+    python tests/browser_flow.py         # the same as two friends in a real browser (needs playwright)
 
 Python 3.10+ and nothing to install. Without a key the coach uses its built-in rules.
 
@@ -51,7 +53,7 @@ The key lives only in Vercel. Never commit it.
 
 | File | What it does |
 | --- | --- |
-| `public/js/data.js` | The moves, unlock points and the made-up demo friend "Riya" |
+| `public/js/data.js` | The moves, unlock points and the made-up "Riya" used only by the reviewer sample |
 | `public/js/store.js` | Progress on the phone, and packing a workout into a link |
 | `public/js/figure.js` | Stick figures that show each move |
 | `public/js/player.js` | The workout: timing, ghost, friend's note, sound and voice |

@@ -80,7 +80,7 @@ function showBuilder(index, draft) {
 const NUDGE_IDEAS = ["I just moved. Your turn.", "Your legs called. They miss you.", "Reels can wait. I can’t.", "Lazy day? Perfect. One minute, with me."];
 
 function openNudge() {
-  const friends = Object.keys(state.shared).filter((n) => n !== "Riya").slice(-5);
+  const friends = [...new Set([...Object.keys(state.shared), ...Object.keys(state.board)])].slice(-5);
   let to = friends[0] || "";
   const choose = (value, row) => (e) => {
     for (const b of row().children) b.classList.toggle("on", b === e.currentTarget);
