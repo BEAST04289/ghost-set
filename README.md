@@ -36,6 +36,7 @@ Tap the sliders icon at the top right, then find **For reviewers** at the bottom
 
     python dev_server.py          # then open http://localhost:8000
     python -m unittest discover tests
+    node tests/counts.cjs
     node tests/friend-flow.cjs           # invite and share back, no browser needed
     python tests/browser_flow.py         # the same as two friends in a real browser (needs playwright)
 
@@ -43,7 +44,7 @@ Python 3.10+ and nothing to install. Without a key the coach uses its built-in r
 
 ## Put it online (Vercel)
 
-1. Import this repo on vercel.com. Framework preset: **Other**. No build command.
+1. Import this repo on vercel.com. Use the **Other** preset and the default npm install and build commands.
 2. Add an environment variable `GEMINI_API_KEY` (optional: `GEMINI_MODEL`, default `gemini-3.1-flash-lite`).
 3. Redeploy, then open `/api/coach`. It should show `"ai_key_set": true`.
 
@@ -105,7 +106,7 @@ These results come from the rules. Safety rows are the same with AI, because tha
 - Challenge reps and the freeze game run on honesty: no camera or sensors.
 - A friend's days on the board update only when they send a link.
 - Progress stays in one browser. The Trail screen can copy a restore link.
-- No database, so the app cannot measure how many people return after a miss.
+- Browser counts are estimates. Offline visits, blocked requests, changing browsers, clearing storage or declining counts affect the totals.
 - "Skip 3 days" and the sample data in Settings are pretend, for reviewers.
 - The move list is hand-picked and not clinically checked. This is not medical advice.
 - The safety word list is deliberately cautious and will sometimes stop a harmless message.
@@ -113,3 +114,14 @@ These results come from the rules. Safety rows are the same with AI, because tha
 ## Credits
 
 Font: [Manrope](https://github.com/sharanda/manrope), SIL Open Font License (`public/fonts/LICENSE-Manrope.txt`). No templates used. Built with AI assistance (Claude); see the AI notes in the submission.
+
+
+## Optional usage counts
+
+The production site asks visitors before sending counts. They can decline or change their choice in Settings. Sample mode and automated speed runs are excluded. Local development needs no analytics credentials.
+
+- Web Analytics records a page view on consent. The app sends daily activity flags to a same-origin function. It stores them in a private Vercel Blob store. The report uses no workout contents, shared links, notes, coach messages or user names. The first opt-in date stays local. A random browser tag changes at midnight in India.
+- Open `/insights.html` and use the production `GHOSTED_DASHBOARD_KEY` from Vercel. Use a separate random password of at least 24 characters. Keep it out of URLs, client bundles and Git. The server verifies it for every report. Connect a private Blob store and enable Web Analytics. The production build checks the store and report without creating visitor counts.
+- The dashboard counts distinct opted-in browsers per day, including those active on days 1 and 7 after first opt-in. The denominators are browsers first opting in on the corresponding earlier date. No counts before installation are available. An open tab alone does not register a new day. Counts may be incomplete when a device is offline or the storage quota is exhausted.
+- Full sets reach the end of the timer. First full sets require no earlier saved session. Challenges and the freeze game are separate from timed sets. Opening WhatsApp, copying a link or completing native sharing counts as a share action. An invite or addressed reply opened on another browser is a stronger signal. Counts do not verify identities or message delivery.
+- The report covers 30 IST dates. Authenticated reads prune up to 500 expired snapshots each time. Opting out stops future submissions and clears local count history. Existing anonymous daily counts are not individually linked to the app profile. The public write endpoint checks the origin and schema. As with any client-submitted data, counts can be inaccurate and are unsuitable for rewards or billing.

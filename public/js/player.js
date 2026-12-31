@@ -103,10 +103,10 @@ function runSet(root, set, onDone, onQuit) {
     lock?.release?.();
     window.speechSynthesis?.cancel();
   }
-  function finish() {
+  function finish(completed = false) {
     if (done) return;
     stopLoop();
-    onDone({ steps, seconds: Math.round(worked), total, hardAt });
+    onDone({ completed, steps, seconds: Math.round(worked), total, hardAt });
   }
 
   function stepsBefore(i, col) {
@@ -127,7 +127,7 @@ function runSet(root, set, onDone, onQuit) {
       }
       phase += 1;
       inPhase = 0;
-      if (phase >= phases.length) return finish();
+      if (phase >= phases.length) return finish(true);
       cur = phases[phase];
     }
     const [id, sec, friendSteps] = set.moves[cur.i];

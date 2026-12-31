@@ -50,10 +50,11 @@ function showSettings() {
       h("button", { class: "btn-second", onclick: addToHome }, "Add to home screen")),
     h("section", { class: "card" },
       h("h2", {}, "Your data"),
-      h("p", { class: "muted small" }, "Your progress stays in this browser. There is no account, and we never see it. A link you send carries your name, note and steps to the friend who opens it. Keep your restore link private. It includes your progress and Friends board. What you type to the coach goes to Google’s Gemini."),
+      h("p", { class: "muted small" }, "Your progress stays in this browser. There is no account. Optional usage counts are separate and exclude your personal details. A link you send carries your name, note and steps to the friend who opens it. Keep your restore link private. It includes your progress and Friends board. What you type to the coach goes to Google’s Gemini."),
       h("button", { class: "btn-second", onclick: () => copy(restoreLink()) }, "Copy my restore link"),
       h("button", { class: "btn-second", onclick: openRestore }, "Restore from a link"),
       h("button", { class: "text-btn danger", onclick: openDelete }, "Delete my data")),
+    usage.card(true),
     h("section", { class: "card" },
       h("h2", {}, "For reviewers"),
       h("p", { class: "muted small" }, "See what takes time to reach. Your own progress is kept and comes back."),
@@ -94,6 +95,7 @@ function openDelete() {
     h("p", { class: "muted" }, `Your ${state.steps} steps, notes and settings leave this browser. This can’t be undone.`),
     h("button", { class: "btn-second danger", onclick: () => {
       try { localStorage.removeItem(STORE_KEY); localStorage.removeItem(BACKUP_KEY); } catch { /* private window */ }
+      usage.reset();
       state = blank();
       linked = coachPlan = null;
       history.replaceState(null, "", baseUrl());

@@ -1,0 +1,6 @@
+{
+  "name": "ghosted",
+  "private": true,
+  "scripts": { "build": "node tests/storage-check.cjs" },
+  "dependencies": { "@vercel/blob": "^2.3.0" }
+}

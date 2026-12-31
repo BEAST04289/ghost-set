@@ -19,13 +19,14 @@ class Element {
   focus(){}
 }
 const base='https://example.test/';
-function open(link=base, data={}) {
+function open(link=base, data={}, overrides={}) {
   const roots={};const el=id=>roots[id]??=new Element(id);
   const env=vm.createContext({console, atob, btoa,TextDecoder,TextEncoder,Date,performance,
     clearTimeout(){}, setTimeout(){}, requestAnimationFrame(){},navigator:{},
     document:{getElementById:el,createElement:x=>new Element(x),createElementNS:(_,x)=>new Element(x),addEventListener(){}},
     location:new URL(link),localStorage:{getItem:k=>data[k],setItem:(k,v)=>data[k]=v},
     window:{addEventListener(){},matchMedia:()=>({matches:true})}});
+  Object.assign(env,overrides);
   const run=s=>vm.runInContext(s,env);
   for(const [,src] of fs.readFileSync('public/index.html','utf8').matchAll(/<script src="(js\/[^"]+)"/g))
     vm.runInContext(fs.readFileSync('public/'+src,'utf8'),env,{filename:src});
@@ -71,6 +72,41 @@ function open(link=base, data={}) {
     assert.ok(t.el("screen").textContent.includes(friend));
   }
   console.log('PASS first visit, empty name, copy/WhatsApp URLs, invite, share back, board, reload');
+  {
+  // A synthetic browser can opt in without sharing actual links, notes or IDs.
+  const prod="https://ghosted-bay.vercel.app/";
+  const submitted=[], memory={};
+  let time=Date.now();
+  const testBrowser=(url=prod)=>open(url,memory,{
+    crypto:require("node:crypto"),Date:class extends Date {static now(){return time;}},
+    setTimeout(cb){if (cb.name==="flush") return Promise.resolve().then(cb);},
+    fetch:async (url,opts)=>{assert.equal(url,"/api/pulse"); submitted.push(JSON.parse(opts.body));return {ok:true};}
+  });
+  const wait=()=>new Promise(resolve=>setImmediate(resolve));
+  const first=testBrowser(invite.replace(base,prod));
+  await wait();assert.equal(submitted.length,0);
+  first.click("Allow counts");await wait();
+  assert.deepEqual(submitted[0].flags,["inviteOpen"]);
+  assert.equal(submitted[0].age,0);
+  assert(!JSON.stringify(submitted).includes("Shaurya"));
+  assert(!JSON.stringify(submitted).includes("#s="));
+  first.run('usage.mark("inviteOpen")');await wait();assert.equal(submitted.length,1);
+  first.run('runSet=(root,set,done)=>{window.done=done};record=()=>{};start(waitingSet());window.done({completed:false,steps:3})');
+  await wait();assert.deepEqual(submitted.at(-1).flags,["inviteOpen","started"]);
+  first.run('window.done({completed:true,steps:10})');await wait();
+  assert.deepEqual(submitted.at(-1).flags,["finished","firstFinish","inviteOpen","started"]);
+  first.run('state.sample=true;usage.mark("coach");state.sample=false');await wait();
+  assert.equal(submitted.length,3);
+  for(const age of [1,7]){
+    time+=86400000*(age===1?1:6);
+    testBrowser();await wait();assert.equal(submitted.at(-1).age,age);
+    assert.notEqual(submitted.at(-1).token,submitted[0].token);
+  }
+  const last=testBrowser(); last.run("showSettings()"); last.click("Turn off counts");
+  last.run('usage.mark("coach")');await wait();
+  assert.equal(submitted.length,5);
+  console.log("PASS opt-in, opt-out, private links, partial workouts, deduplication, sample and day 1/7");
+  }
   const native=open();native.env.navigator.share=async()=>{throw {name:"AbortError"}};
   native.click('Add a friend');native.name('Riya');
   await native.click("Share","sheet");assert.equal(native.el("sheet").hidden,false);

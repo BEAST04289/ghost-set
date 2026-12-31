@@ -88,7 +88,12 @@ function start(set) {
   nav.hidden = true;
   current = null;
   const s = forPlayer(set);
-  runSet(screen, s, (result) => record(s, result), () => show("today"));
+  const firstAttempt = !state.sessions.length;
+  runSet(screen, s, (result) => {
+    if (result.completed && result.steps > 0) usage.mark("finished", ...(firstAttempt ? ["firstFinish"] : []));
+    record(s, result);
+  }, () => show("today"));
+  usage.mark("started");
 }
 
 // Split a step total back over the moves, so a friend races what you really did.
@@ -309,6 +314,7 @@ function showToday() {
     actions.slice(1),
     newHere && h("ol", { class: "how", "aria-label": "How it works" },
       ["Send your friend a link", "They move and share back", "You’re on each other’s board"].map((t) => h("li", {}, t))),
+    usage.card(),
     newHere && h("button", { class: "text-btn", onclick: openRescue }, "Not today"),
     !duel && !doneToday && h("div", { class: "set-line" },
       h("p", {}, `${lengthOf(moves)}: ${moves.map(([id]) => MOVES[id].name.toLowerCase()).join(", ")}.`),
@@ -353,6 +359,7 @@ function invite(to = "") {
     return setLink({ from, moves: setToShare(), invite: true, paced: !mine, reply: !!to, pair: to || undefined,
       t: 0 });
   };
+  const shared = () => usage.mark(to ? "replyAction" : "inviteAction");
   const spare = h("input", { readonly: true, hidden: true, "aria-label": "Your invitation link" });
   const showSpare = (url) => { spare.value = url; spare.hidden = false; spare.select?.(); toast("Press and hold the link to copy it"); };
   let busy = false;
@@ -362,6 +369,7 @@ function invite(to = "") {
     busy = true;
     try {
       await navigator.share({ text: message(), url });
+      shared();
       closeSheet();
       toast(to ? `When ${to} opens your link, you’ll appear in Friends.` : "When they share back, open their link");
     } catch (err) {
@@ -374,12 +382,13 @@ function invite(to = "") {
     onclick: (e) => {
       const url = link();
       if (!url) return e.preventDefault();
+      shared();
       e.currentTarget.href = `https://wa.me/?text=${encodeURIComponent(`${message()} ${url}`)}`;
     } }, native ? "WhatsApp" : "Send on WhatsApp");
   const copyLink = h("button", { class: "btn-second", onclick: () => {
     const url = link();
     if (!url) return;
-    navigator.clipboard?.writeText(url).then(() => toast("Link copied"), () => showSpare(url)) ?? showSpare(url);
+    navigator.clipboard?.writeText(url).then(() => { shared(); toast("Link copied"); }, () => showSpare(url)) ?? showSpare(url);
   } }, "Copy link");
   name.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || e.isComposing) return;
@@ -505,21 +514,22 @@ function showResult(set, result, out) {
 }
 
 /* ---------- Send ---------- */
-const sendSet = (set, message) => openSend(setLink(set), message, () => show(showPreview, set));
-function openSend(url, message, preview, to = "") {
+const sendSet = (set, message) => openSend(setLink(set), message, () => show(showPreview, set), "", !!set.reply);
+function openSend(url, message, preview, to = "", reply = false) {
+  const shared = () => usage.mark(reply ? "replyAction" : "setAction");
   const text = `${message} ${url}`;
   openSheet(
     h("h2", {}, to ? `Send your link to ${to}` : "Send it to a friend"),
-    h("a", { class: "btn-main", target: "_blank", rel: "noopener", href: `https://wa.me/?text=${encodeURIComponent(text)}` }, "Send on WhatsApp"),
+    h("a", { class: "btn-main", target: "_blank", rel: "noopener", onclick: shared, href: `https://wa.me/?text=${encodeURIComponent(text)}` }, "Send on WhatsApp"),
     navigator.share && h("button", { class: "btn-second", onclick: async () => {
-      try { await navigator.share({ text: message, url }); }
+      try { await navigator.share({ text: message, url }); shared(); }
       catch (err) { if (err.name !== "AbortError") toast("Try Copy link instead"); }
     } }, "Share another way"),
-    h("button", { class: "btn-second", onclick: () => copy(url) }, "Copy link"),
+    h("button", { class: "btn-second", onclick: () => copy(url, shared) }, "Copy link"),
     preview && h("button", { class: "text-btn", onclick: preview }, "See what your friend sees"));
 }
-function copy(text) {
-  navigator.clipboard?.writeText(text).then(() => toast("Link copied"), () => prompt("Copy this link", text))
+function copy(text, onCopied) {
+  navigator.clipboard?.writeText(text).then(() => { onCopied?.(); toast("Link copied"); }, () => prompt("Copy this link", text))
     ?? prompt("Copy this link", text);
 }
 
@@ -597,6 +607,7 @@ function showTrail() {
 const RISK = /pain|hurt|dizz|faint|chest|breathless|short of breath|can'?t breathe|injur|surgery|pregnan|starv|purg|not eating|suicid|self.?harm|want to die/i;
 
 async function askCoach(text) {
+  usage.mark("coach");
   if (state.profile?.knees && !/knee/i.test(text)) text = `${text}, go easy on my knees`;
   const last = lastSession();
   const body = { text, history: {
@@ -609,6 +620,7 @@ async function askCoach(text) {
     if (!res.ok) throw new Error(res.status);
     return await res.json();
   } catch {
+    usage.mark("error");
     if (RISK.test(text)) return { stop: true, message: "Please skip exercise for now and check with a doctor or someone you trust. If it feels urgent, call 112." };
     return { source: "offline", why: "The coach is offline, so here is a gentle starter.",
       moves: [{ id: "march", sec: 15 }, { id: "wallpush", sec: 15 }], trace: ["Safety words checked", "Coach unreachable"] };
@@ -705,6 +717,7 @@ for (const b of nav.querySelectorAll("button")) {
 function boot() {
   if (state.sample && location.hash) restoreMine(); // a friend's link belongs in your real progress
   linked = readLink(); current = null;
+  usage.visit(linked);
   show("today");
   if (linkNote) toast(linkNote);
 }

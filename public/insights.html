@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Insights · Ghosted</title>
+<link rel="icon" href="/icon-192.png">
+<style>
+@font-face{font-family:Manrope;src:url(/fonts/manrope-500.woff2)}
+@font-face{font-family:Manrope;font-weight:800;src:url(/fonts/manrope-800.woff2)}
+*{box-sizing:border-box}
+body{margin:0;color:#f5faf6;background:radial-gradient(ellipse at top right,#1a2a17,transparent 48%),#070a08;min-height:100vh;font:500 16px/1.55 Manrope,system-ui,sans-serif}
+main{width:min(100% - 36px,1020px);margin:auto;padding:32px 0 60px}
+header,.line,form{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.line{justify-content:space-between}
+header{padding-bottom:24px;border-bottom:1px solid #2a302b}
+strong{font-size:24px;letter-spacing:-1px} strong span,.accent{color:#b7ff00}
+small,p,label{color:#b2bcb3}small{font-size:14px}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.1;letter-spacing:-1.4px;margin:30px 0 12px}
+h2{font-size:19px;margin:0 0 14px}
+input,button,select{min-height:46px;border-radius:14px;font:inherit;padding:10px 16px;border:1px solid #384638;background:#101812;color:inherit}
+button,select{cursor:pointer}button{font-weight:800;background:#b7ff00;color:#101800;border-color:transparent}
+button.secondary{background:transparent;color:#eef3ed;border-color:#425242}
+input{min-width:0;flex:1}
+label{width:100%}
+#lock{max-width:510px;margin:12vh auto 0}
+.box{background:#111812;border:1px solid #263326;border-radius:20px;padding:20px;margin-top:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:12px}
+.value{font-size:36px;letter-spacing:-1px;font-weight:800;display:block}
+.row{display:grid;grid-template-columns:minmax(130px,1fr) 2fr 42px;align-items:center;gap:10px;margin:14px 0}
+.row b{text-align:right}.bar{border-radius:8px;background:#273127;height:9px;overflow:hidden}
+.bar i{display:block;height:100%;background:#b7ff00;border-radius:8px}
+#status{color:#f4c783}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:right;white-space:nowrap}
+td,th{border-bottom:1px solid #2c362d;padding:10px 12px}th{color:#bdc9bc;font-size:13px}
+td:first-child,th:first-child{text-align:left;padding-left:0}
+[hidden]{display:none!important}
+@media(max-width:530px){.grid{grid-template-columns:1fr 1fr}.box{padding:14px}.grid .box{margin-top:0}form input,form button{flex-basis:100%}.row{font-size:14px}}
+</style>
+</head>
+<body>
+<main>
+<header><strong>Ghosted<span>.</span></strong><small>Private insights &nbsp; / &nbsp; IST</small></header>
+<section id="lock">
+<h1>See who comes back<span class="accent">.</span></h1>
+<p>Check workout completion, invite activity and return visits.</p>
+<form id="login" class="box">
+<label for="key">Dashboard password</label>
+<input id="key" type="password" autocomplete="current-password" required>
+<button>View insights</button>
+</form>
+</section>
+<p id="status" role="status"></p>
+<section id="report" hidden>
+<div class="line"><h1>Daily activity</h1><div class="line"><button id="refresh" class="secondary">Refresh</button><button id="exit" class="secondary">Lock</button></div></div>
+<div class="line"><select id="date" aria-label="Report date"></select><small id="stamp"></small></div>
+<p>Each count represents browsers that opted in. A browser counts once per activity per day.</p>
+<div id="totals" class="grid"></div>
+<div class="box"><h2>What people did</h2><div id="activity"></div><small>Full sets reach the end of the timer. Share actions include copying a link or opening WhatsApp. A reply open means a matching reply link was opened.</small></div>
+<div class="box"><h2>Where visits came from</h2><div id="sources"></div><small>Apps often hide referrals. Unattributed visits include direct opens.</small></div>
+<div class="box"><h2>Return visits</h2><div id="retention"></div><small>Of browsers that first opted in one or seven days earlier, how many reopened Ghosted on the selected day? Today is still in progress.</small></div>
+<div class="box"><h2>Last 30 days</h2><div class="scroll"><table><thead><tr><th>Date</th><th>Browsers</th><th>Started</th><th>Finished</th><th>Invite opens</th><th>Reply opens</th><th>Coach</th></tr></thead><tbody id="history"></tbody></table></div></div>
+</section>
+</main>
+<script src="/js/insights.js"></script>
+</body></html>
