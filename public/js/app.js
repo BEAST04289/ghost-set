@@ -244,6 +244,10 @@ const row = (iconName, title, detail, onclick) => h("button", { class: "item", o
   h("span", { class: "grow" }, h("strong", {}, title), h("span", { class: "muted small" }, detail)),
   icon("go"));
 
+const homeGroup = (id, title, ...items) => h("section", { class: "home-group", "aria-labelledby": id },
+  h("h2", { id }, title),
+  h("div", { class: "list" }, items));
+
 function showToday() {
   const away = daysAway();
   const first = !state.sessions.length;
@@ -323,16 +327,18 @@ function showToday() {
       state.effort < 0 && h("p", { class: "muted" }, "Shorter today, because you said it was too hard."),
       state.effort > 0 && h("p", { class: "muted" }, "A little longer, because it felt easy.")),
     !nothingYet && weekStrip(),
-    h("div", { class: "list" },
-      !state.profile && row("tune", "Fit it to you", "4 taps, then the coach builds your set", () => openStart()),
+    homeGroup("today-title", "Today",
+      !state.profile && row("tune", "Fit it to you", "Build a custom set in 4 taps", () => openStart()),
       plan && row("check", `Today’s plan: ${plan.name}`, planLine(plan), () => startPlan(plan)),
       sessionsIn(lastWeek()).length > 0 && state.weekSeen !== lastWeek() && row("play", "Your week is ready", "Tap through it, then share it", () => show(showWeek, lastWeek())),
-      !duel && row("bolt", `Challenge: ${challenge.title.toLowerCase()}`, `Beat the target of ${challenge.target} in ${DUEL_SECONDS}s.`, () => startDuel(targetDuel())),
-      row("play", "Red light, green light", "40 seconds. March on lime, freeze on dark", startGame),
-      habitRow(),
-      state.sessions.length > 0 && !standalone() && !state.sample && row("today", "Keep it on your home screen", "Opens like an app, even offline", addToHome),
-      !newHere && !(set.solo && noFriends) && row("people", "Add a friend", "Share a link to move together", () => invite()),
-      !newHere && row("people", "Nudge a friend", "Your words, with a set to match", openNudge)));
+      !duel && row("bolt", `${challenge.title} challenge`, `Beat ${challenge.target} reps in ${DUEL_SECONDS} seconds`, () => startDuel(targetDuel())),
+      row("play", "Red light, green light", `A ${GAME_SECONDS}-second movement game`, startGame),
+      habitRow()),
+    !newHere && homeGroup("friends-title", "With friends",
+      !(set.solo && noFriends && !duel) && row("invite", "Add a friend", "Share a link to move together", () => invite()),
+      row("send", "Nudge a friend", "Send a message with a matching set", openNudge)),
+    !first && !state.sample && !installed() && h("button", { class: "home-install", onclick: addToHome },
+      icon("phone"), "Add Ghosted to your home screen", icon("go")));
 }
 
 // Your last set as you really did it, or the waiting one if you have not moved yet.

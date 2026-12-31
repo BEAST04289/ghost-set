@@ -24,7 +24,7 @@ function open(link=base, data={}, overrides={}) {
   const env=vm.createContext({console, atob, btoa,TextDecoder,TextEncoder,Date,performance,
     clearTimeout(){}, setTimeout(){}, requestAnimationFrame(){},navigator:{},
     document:{getElementById:el,createElement:x=>new Element(x),createElementNS:(_,x)=>new Element(x),addEventListener(){}},
-    location:new URL(link),localStorage:{getItem:k=>data[k],setItem:(k,v)=>data[k]=v},
+    location:new URL(link),localStorage:{getItem:k=>data[k],setItem:(k,v)=>data[k]=v,removeItem:k=>delete data[k]},
     window:{addEventListener(){},matchMedia:()=>({matches:true})}});
   Object.assign(env,overrides);
   const run=s=>vm.runInContext(s,env);
@@ -58,6 +58,53 @@ function open(link=base, data={}, overrides={}) {
   assert.equal(a.run('forPlayer(waitingSet()).friend'),null);
   const invite=await a.share('Add a friend','Shaurya');
   assert.equal(a.run('Object.keys(state.board).length'),0);
+  {
+    const events={}, data={};
+    const browser=()=>open(base,data,{window:{
+      matchMedia:()=>({matches:false}),
+      addEventListener:(name,callback)=>{events[name]=callback;}
+    }});
+    const t=browser(), screen=t.el("screen");
+    const groups=()=>screen.querySelectorAll(".home-group");
+    assert.deepEqual(groups().map(g=>g.querySelector("h2").textContent),["Today"]);
+    assert.equal(screen.querySelectorAll(".home-install").length,0);
+    assert.equal(screen.querySelectorAll("button").filter(btn=>btn.textContent.startsWith("Add a friend")).length,1);
+    t.run('addSteps(10,"Jo",30);state.board.Jo={k:1};save();show("today")');
+    const [daily,friends]=groups();
+    assert.equal(friends.querySelector("h2").textContent,"With friends");
+    assert.doesNotMatch(daily.textContent,/friend|home screen/i);
+    const [add,nudge]=friends.querySelectorAll("button");
+    assert.match(add.textContent,/^Add a friend/);
+    assert.match(nudge.textContent,/^Nudge a friend/);
+    assert.notEqual(add.querySelector("path").d,nudge.querySelector("path").d);
+    add.click();
+    assert.equal(t.el("sheet").querySelector("h2").textContent,"Add a friend");
+    t.run("closeSheet()");
+    nudge.click();
+    assert.equal(t.el("sheet").querySelector("h2").textContent,"Nudge a friend");
+    t.run("closeSheet()");
+    daily.querySelectorAll("button").find(btn=>btn.querySelector(".plus")).click();
+    assert.equal(t.run("state.steps"),12);
+    assert.match(groups()[0].textContent,/Done for today/);
+    const install=screen.querySelector(".home-install");
+    assert.equal(screen.kids.at(-1),install);
+    install.click();
+    assert.equal(t.el("sheet").querySelector("h2").textContent,"Add to home screen");
+    t.run("closeSheet()");
+    let removed=false;
+    install.remove=()=>{removed=true;};
+    t.env.document.querySelectorAll=selector=>selector.includes(".home-install")?[install]:[];
+    events.appinstalled();
+    assert.ok(removed);
+    const next=browser();
+    assert.equal(next.el("screen").querySelectorAll(".home-install").length,0);
+    events.beforeinstallprompt({preventDefault(){}});
+    next.run('show("today")');
+    assert.ok(next.el("screen").querySelector(".home-install"));
+    assert.ok(browser().el("screen").querySelector(".home-install"));
+    assert.equal(open(base,data).el("screen").querySelectorAll(".home-install").length,0);
+    console.log("PASS home groups, invite, nudge, habit, installation and standalone mode");
+  }
   const b=open(invite);
   assert.match(b.el("screen").textContent,/Shaurya invited you/);
   assert.equal(b.run('forPlayer(waitingSet()).relay'),null);

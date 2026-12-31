@@ -19,6 +19,11 @@ const fill = (el, ...kids) => el.replaceChildren(...nodes(kids));
 
 /* ---------- icons: 24px line drawings ---------- */
 const ICONS = {
+  invite: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20a6 6 0 0 1 12 0M16 10h6M19 7v6",
+  send: "M3 10L21 3l-7 18-3-8-8-3zM11 13L21 3",
+  phone: "M8 2.5h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2zM11 18.5h2",
+  moon: "M20.5 14A9 9 0 0 1 10 3.5a9 9 0 1 0 10.5 10.5z",
+  box: "M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
   today: "M4 11l8-7 8 7M6 10v10h4v-6h4v6h4V10",
   trail: "M7 20h8a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h8M7 20h.01M17 6h.01",
   play: "M7 4.5v15l12-7.5z",

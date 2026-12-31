@@ -120,7 +120,17 @@ input::placeholder, textarea::placeholder { color: #87918A; }
 .plan-move button:disabled { opacity: .3; }
 .plan-move .gear { margin-right: 0; }
 
-/* ---------- one grouped list ---------- */
+/* ---------- home and grouped lists ---------- */
+.home-group h2 { margin: 0 0 9px 3px; }
+.home-group .item { min-height: 64px; padding: 11px 14px; gap: 12px; }
+.home-group .item:focus-visible { outline-offset: -3px; }
+.home-group .item .small { margin-top: 2px; }
+#friends-title + .list .item:first-child:not(:only-child) { background-color: rgba(183, 255, 0, .055); }
+.home-install {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px;
+  margin-top: -8px; background: none; border: 0; color: var(--muted); font-size: 13px; font-weight: 700;
+}
+.home-install .ic { width: 16px; height: 16px; }
 .list { border-radius: 18px; border: 1px solid var(--line); background: linear-gradient(160deg, var(--card-b), var(--card-a)); overflow: hidden; }
 .item { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 68px; padding: 12px 16px; border: 0; background: none; text-align: left; }
 .item + .item { border-top: 1px solid var(--line); }

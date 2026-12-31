@@ -254,14 +254,15 @@ function shareStory(big, title, sub) {
 
 /* ---------- one small habit ---------- */
 const HABITS = [
-  "Drink a glass of water first",
-  "Add one fruit today",
-  "Some dal, curd, eggs or paneer",
-  "Sleep 30 minutes earlier",
-  "One meal without your phone",
+  ["drop", "Drink a glass of water first"],
+  ["drop", "Add one fruit today"],
+  ["drop", "Some dal, curd, eggs or paneer"],
+  ["moon", "Sleep 30 minutes earlier"],
+  ["drop", "One meal without your phone"],
 ];
 function habitRow() {
   const done = state.habitDay === today();
+  const [symbol, habit] = HABITS[dayNumber() % HABITS.length];
   return h("button", { class: "item", disabled: done, onclick: () => {
     state.habitDay = today();
     state.steps += 2;
@@ -270,10 +271,11 @@ function habitRow() {
     show("today");
     toast("+2 steps");
   } },
-    icon("drop"),
-    h("span", { class: "grow" }, h("strong", {}, HABITS[dayNumber() % HABITS.length]),
-      h("span", { class: "muted small" }, done ? "Done for today" : "Today’s habit. Tap when done.")),
-    done ? icon("check") : h("span", { class: "plus" }, "+2"));
+    icon(symbol),
+    h("span", { class: "grow" }, h("strong", {}, habit),
+      h("span", { class: "muted small" }, done ? "Done for today" : "Today’s habit · Tap when done")),
+    !done && h("span", { class: "plus" }, "+2"),
+    icon(done ? "check" : "box"));
 }
 
 /* ---------- reminders: a calendar file on your own days and time ---------- */

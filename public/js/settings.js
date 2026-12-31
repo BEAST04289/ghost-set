@@ -44,7 +44,7 @@ function showSettings() {
       choices("knees", "Knees"),
       h("div", { class: "row between" }, h("strong", {}, "Sound and voice"), sound),
       h("button", { class: "btn-second", onclick: addReminder }, "Add reminders to my calendar")),
-    !standalone() && h("section", { class: "card" },
+    !installed() && h("section", { class: "card settings-install" },
       h("h2", {}, "Keep it on your home screen"),
       h("p", { class: "muted small" }, "It opens full screen, and works without internet after the first visit."),
       h("button", { class: "btn-second", onclick: addToHome }, "Add to home screen")),
@@ -147,8 +147,23 @@ function leaveSample() {
 
 /* ---------- home screen and offline ---------- */
 let installPrompt = null; // Android and desktop Chrome hand us this; iPhones never do
-window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; });
-const standalone = () => window.matchMedia("(display-mode: standalone)").matches || !!navigator.standalone;
+const INSTALL_KEY = "ghostset.installed";
+let installConfirmed = false;
+try { installConfirmed = localStorage.getItem(INSTALL_KEY) === "1"; } catch { /* private window */ }
+const installed = () => installConfirmed || window.matchMedia("(display-mode: standalone)").matches || !!navigator.standalone;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  // The browser may offer installation again after an uninstall.
+  installConfirmed = false;
+  try { localStorage.removeItem(INSTALL_KEY); } catch { /* private window */ }
+});
+window.addEventListener("appinstalled", () => {
+  installPrompt = null;
+  installConfirmed = true;
+  try { localStorage.setItem(INSTALL_KEY, "1"); } catch { /* private window */ }
+  document.querySelectorAll(".home-install, .settings-install").forEach((el) => el.remove());
+});
 
 function addToHome() {
   if (installPrompt) {
