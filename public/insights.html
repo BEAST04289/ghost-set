@@ -49,8 +49,9 @@ td:first-child,th:first-child{text-align:left;padding-left:0}
 <p>Check workout completion, invite activity and return visits.</p>
 <form id="login" class="box">
 <label for="key">Dashboard password</label>
-<input id="key" type="password" autocomplete="current-password" required>
+<input id="key" type="password" autocapitalize="none" spellcheck="false" aria-describedby="key-help" autocomplete="current-password" required>
 <button>View insights</button>
+<small id="key-help">Use the Production value of GHOSTED_DASHBOARD_KEY from the Ghosted project in Vercel.</small>
 </form>
 </section>
 <p id="status" role="status"></p>
@@ -65,5 +66,5 @@ td:first-child,th:first-child{text-align:left;padding-left:0}
 <div class="box"><h2>Last 30 days</h2><div class="scroll"><table><thead><tr><th>Date</th><th>Browsers</th><th>Started</th><th>Finished</th><th>Invite opens</th><th>Reply opens</th><th>Coach</th></tr></thead><tbody id="history"></tbody></table></div></div>
 </section>
 </main>
-<script src="/js/insights.js"></script>
+<script src="/js/insights.js?v=2"></script>
 </body></html>

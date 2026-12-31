@@ -60,7 +60,8 @@ const usage = (() => {
     try {
       const response = await fetch("/api/pulse", {
         method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
-        credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store",
+        // The API checks Origin. Send only the origin, never the link path or query.
+        credentials: "omit", mode: "same-origin", redirect: "error", referrerPolicy: "strict-origin", cache: "no-store",
         body: JSON.stringify({ day: d.day, token: d.token, source: d.source,
           age: [0,1,7].includes(age) ? age : -1, flags: d.flags })
       });

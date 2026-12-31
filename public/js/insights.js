@@ -40,8 +40,12 @@ async function refresh() {
   byId("status").textContent = "Checking counts…";
   try {
     const r = await fetch("/api/pulse",{method:"POST",cache:"no-store",credentials:"omit",
+      // Override the page's no-referrer default for this same-site POST.
+      referrerPolicy:"strict-origin",mode:"same-origin",redirect:"error",
       headers:{Authorization:"Bearer "+active}});
-    if (!r.ok) throw Error(r.status === 401 ? "Check your dashboard password." : "Counts are unavailable. Try again later.");
+    if (r.status === 401) throw Error("Password didn’t match. Copy the current Production value from Vercel.");
+    if (r.status === 403) throw Error("Site check failed. Open https://ghosted-bay.vercel.app/insights.html in your browser.");
+    if (!r.ok) throw Error("Counts are unavailable. Try again later.");
     const data = await r.json();
     if (!password || active !== password) return;
     days = data.days;
@@ -58,10 +62,26 @@ async function refresh() {
     byId("report").hidden = false;
     byId("status").textContent = days.some(d=>d.visitors) ? "" : "Waiting for the first opted-in visit. Earlier activity is unavailable.";
     render();
-  } catch (e) { byId("status").textContent = e.message; }
+  } catch (e) {
+    if (active !== password) return;
+    byId("status").textContent = e.message;
+  }
 }
 byId("login").onsubmit = e => {
-  e.preventDefault(); password = byId("key").value.trim(); byId("key").value = ""; refresh();
+  e.preventDefault();
+  const field = byId("key");
+  // Vercel can copy an assignment as well as the value. Never submit unrelated assignments.
+  let value = field.value.trim().replace(/^GHOSTED_DASHBOARD_KEY\s*=\s*/, "");
+  field.value = "";
+  password = "";
+  const quoted = value.match(/^(["'])(.*)\1$/);
+  if (quoted) value = quoted[2];
+  if (value.length < 24 || !/^[\x21-\x7e]+$/.test(value) || /^[a-zA-Z_]\w*\s*=.+/.test(value) || /^\*+$/.test(value)) {
+    byId("status").textContent = "Copy the full dashboard password from Vercel. The variable name and masked dots won’t work.";
+    return;
+  }
+  password = value;
+  refresh();
 };
 byId("date").onchange = render;
 byId("refresh").onclick = refresh;

@@ -75,17 +75,20 @@ function open(link=base, data={}, overrides={}) {
   {
   // A synthetic browser can opt in without sharing actual links, notes or IDs.
   const prod="https://ghosted-bay.vercel.app/";
-  const submitted=[], memory={};
+  const submitted=[], requests=[], memory={};
   let time=Date.now();
   const testBrowser=(url=prod)=>open(url,memory,{
     crypto:require("node:crypto"),Date:class extends Date {static now(){return time;}},
     setTimeout(cb){if (cb.name==="flush") return Promise.resolve().then(cb);},
-    fetch:async (url,opts)=>{assert.equal(url,"/api/pulse"); submitted.push(JSON.parse(opts.body));return {ok:true};}
+    fetch:async (url,opts)=>{assert.equal(url,"/api/pulse"); requests.push(opts);submitted.push(JSON.parse(opts.body));return {ok:true};}
   });
   const wait=()=>new Promise(resolve=>setImmediate(resolve));
   const first=testBrowser(invite.replace(base,prod));
   await wait();assert.equal(submitted.length,0);
   first.click("Allow counts");await wait();
+  assert.equal(requests[0].referrerPolicy,"strict-origin");
+  assert.equal(requests[0].mode,"same-origin");
+  assert.equal(requests[0].redirect,"error");
   assert.deepEqual(submitted[0].flags,["inviteOpen"]);
   assert.equal(submitted[0].age,0);
   assert(!JSON.stringify(submitted).includes("Shaurya"));
